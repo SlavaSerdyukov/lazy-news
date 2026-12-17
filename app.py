@@ -75,12 +75,17 @@ HEADERS = [
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"),
     ("Cache-Control", "no-store"),
+    ("X-DNS-Prefetch-Control", "off"),
     ("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
      "style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"),
 ]
 
 
-def application(env, start_response, database=None):
+def application(env, start_response, database=None, pilot=None):
+    pages = PAGES
+    if pilot is not None:
+        import reader
+        pages = reader.PAGES
     path = env["PATH_INFO"]
     if env["QUERY_STRING"]:
         path += "?" + env["QUERY_STRING"]
@@ -91,17 +96,23 @@ def application(env, start_response, database=None):
         status = 405
     elif env.get("CONTENT_LENGTH") not in (None, "", "0"):
         status = 400
-    elif path == "/api/selected" and database is not None:
+    elif pilot is not None and path == "/api/pilot":
+        try:
+            body = json.dumps(reader.edition(pilot), allow_nan=False).encode()
+            mime = "application/json"
+        except (ValueError, OSError, sqlite3.Error, OverflowError, RecursionError):
+            status = 503
+    elif pilot is None and path == "/api/selected" and database is not None:
         from editorial import selected
         try:
             body = json.dumps(selected(database), allow_nan=False).encode()
             mime = "application/json"
         except (ValueError, OSError, sqlite3.Error, OverflowError, RecursionError):
             status = 503
-    elif path not in PAGES:
+    elif path not in pages:
         status = 404
     else:
-        mime, body = PAGES[path]
+        mime, body = pages[path]
     headers = HEADERS + [("Content-Type", mime + "; charset=utf-8"),
                          ("Content-Length", str(len(body)))]
     if status == 405:
@@ -110,9 +121,9 @@ def application(env, start_response, database=None):
     return [body]
 
 
-def server(port: int = 8080, database: Path | None = None):
+def server(port: int = 8080, database: Path | None = None, *, pilot: Path | None = None):
     return create_server(
-        partial(application, database=database), host="127.0.0.1", port=port, threads=4,
+        partial(application, database=database, pilot=pilot), host="127.0.0.1", port=port, threads=4,
         connection_limit=64, channel_timeout=15, max_request_header_size=8192,
         max_request_body_size=1024, expose_tracebacks=False,
     )
@@ -120,5 +131,8 @@ def server(port: int = 8080, database: Path | None = None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--synthetic-db", type=Path)
-    server(database=parser.parse_args().synthetic_db).run()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--synthetic-db", type=Path)
+    mode.add_argument("--pilot-db", type=Path)
+    args = parser.parse_args()
+    server(database=args.synthetic_db, pilot=args.pilot_db).run()
