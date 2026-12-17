@@ -32,6 +32,7 @@ class EditorialTests(unittest.TestCase):
 
     def test_atomic_migration(self):
         path = self.path.with_name("partial.sqlite3")
+        path.touch(mode=0o600)
         db = sqlite3.connect(path)
         db.execute("CREATE TABLE article(id INTEGER)")
         with self.assertRaises(sqlite3.Error):
@@ -97,3 +98,27 @@ class EditorialTests(unittest.TestCase):
             db.execute("UPDATE source SET credit='unknown'")
         with self.assertRaises(ValueError):
             decide(self.path, "liro", 1, "approve")
+
+    def test_private_database(self):
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+        link = self.path.with_name("link")
+        link.symlink_to(self.path)
+        with self.assertRaises(ValueError):
+            migrate(link)
+        self.path.chmod(0o644)
+        with self.assertRaises(ValueError):
+            preview(self.path)
+        with self.assertRaises(ValueError):
+            migrate(self.path)
+        shared = self.path.parent / "shared"
+        shared.mkdir()
+        shared.chmod(0o755)
+        with self.assertRaises(ValueError):
+            migrate(shared / "db")
+        self.assertFalse((shared / "db").exists())
+
+    def test_concurrent_init(self):
+        path = self.path.with_name("new.sqlite3")
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(migrate, [path] * 4))
+        self.assertEqual(stage(path, RAW), [1])

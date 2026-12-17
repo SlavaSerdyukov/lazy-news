@@ -2,7 +2,7 @@
 import json
 import re
 from http import HTTPStatus
-from waitress import serve
+from waitress import create_server
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -100,7 +100,13 @@ def application(env, start_response):
     return [body]
 
 
+def server(port: int = 8080):
+    return create_server(
+        application, host="127.0.0.1", port=port, threads=4,
+        connection_limit=64, channel_timeout=15, max_request_header_size=8192,
+        max_request_body_size=1024, expose_tracebacks=False,
+    )
+
+
 if __name__ == "__main__":
-    serve(application, host="127.0.0.1", port=8080, threads=4,
-          connection_limit=64, channel_timeout=15, max_request_header_size=8192,
-          max_request_body_size=1024, expose_tracebacks=False)
+    server().run()

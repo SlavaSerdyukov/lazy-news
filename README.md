@@ -56,7 +56,12 @@ do not scan for vulnerabilities. The browser still receives only the built-in
 demo, even when an editorial database exists.
 
 SQLite suits one trusted operator on a single machine. Keep the database
-outside the checkout in an owner-only directory on local storage. Access
+outside the checkout in an owner-only directory on local storage. Init creates
+the file with mode 0600 and serializes schema checks and migration under a
+write lock. Concurrent initializers may retry on a SQLite lock timeout.
+The CLI rejects shared permissions, wrong owners and symlinks at the file
+and immediate directory. Use a trusted path hierarchy without hostile writers.
+These checks cannot prevent same-user path replacement races. Access
 to the database file grants editorial authority. There are no user accounts,
 HTTP writes or live publication paths. Use a separate OS account without
 database access for any future public service.

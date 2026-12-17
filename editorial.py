@@ -2,6 +2,8 @@
 import argparse
 import hashlib
 import json
+import os
+import stat
 import sqlite3
 import sys
 from contextlib import contextmanager
@@ -18,7 +20,6 @@ PAIRS = {
 }
 
 SCHEMA = """
-BEGIN IMMEDIATE;
 CREATE TABLE source(id TEXT PRIMARY KEY CHECK(id='fixture'), credit TEXT NOT NULL,
                     license TEXT NOT NULL CHECK(license='synthetic-only')) STRICT;
 CREATE TABLE event(id TEXT PRIMARY KEY, source TEXT NOT NULL REFERENCES source,
@@ -35,7 +36,6 @@ CREATE TABLE history(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL REFERENCE
                      changed TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                      UNIQUE(revision,state)) STRICT;
 PRAGMA user_version=1;
-COMMIT;
 """
 
 
@@ -47,9 +47,26 @@ class Pair:
     en: str
 
 
+def connect(path: Path, create=False):
+    directory = path.parent.lstat()
+    if (not stat.S_ISDIR(directory.st_mode) or directory.st_uid != os.getuid()
+            or directory.st_mode & 0o077):
+        raise ValueError("private directory required")
+    if create:
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        except FileExistsError:
+            pass
+    info = path.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_nlink != 1 or info.st_mode & 0o077):
+        raise ValueError("private database required")
+    return sqlite3.connect(path.absolute().as_uri() + "?mode=rw", uri=True, isolation_level=None)
+
+
 @contextmanager
 def transaction(path: Path):
-    db = sqlite3.connect(path, isolation_level=None)
+    db = connect(path)
     try:
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN IMMEDIATE")
@@ -62,11 +79,15 @@ def transaction(path: Path):
 
 
 def migrate(path: Path):
-    db = sqlite3.connect(path)
+    db = connect(path, create=True)
     try:
+        db.execute("BEGIN IMMEDIATE")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
-            db.executescript(SCHEMA)
+            for statement in SCHEMA.split(";"):
+                if statement.strip():
+                    db.execute(statement)
+            db.commit()
         elif version != 1:
             raise ValueError("unsupported schema")
     finally:
@@ -183,5 +204,5 @@ if __name__ == "__main__":
                                   pairs=[vars(p) for p in preview(args.database)]), ensure_ascii=False))
         else:
             print(decide(args.database, args.event, args.revision, args.action))
-    except (ValueError, sqlite3.Error, RecursionError):
+    except (ValueError, OSError, sqlite3.Error, RecursionError):
         sys.exit("Editorial operation rejected")
