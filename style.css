@@ -1,0 +1,17 @@
+body{max-width:520px;margin:auto;padding:0 16px;background:#f5f4ed;color:#172e31;font:16px system-ui}
+header,small{display:flex;align-items:center;justify-content:space-between}
+header{padding:16px 0;border-bottom:1px solid #cacfc8;font-size:21px}
+button{border:none;background:transparent;color:inherit;font-weight:bold;width:46px;height:44px;border-radius:22px;cursor:pointer}
+[aria-pressed=true]{background:#173737;color:white}
+h1{font: bold 38px Georgia;margin:26px 0 8px;letter-spacing:-1px}
+aside{color:#934024;font-size:14px;font-weight:600}
+article{background:white;margin-top:20px;border-radius:20px;overflow:hidden;padding:0 18px 10px}
+article div{height:150px;margin:0 -18px 16px}
+.rail{background:linear-gradient(165deg,transparent 58%,#193d40 58% 61%,#fce5b5 61% 64%,#193d40 64% 67%,transparent 67%),radial-gradient(ellipse 75% 65% at 85% 95%,#397363 99%,transparent),radial-gradient(circle at 30% 45%,#ff7146 39px,transparent 40px),#ffe3ae}
+.sky{background:radial-gradient(circle at 65% 45%,#ffd1af 28px,transparent 29px),radial-gradient(ellipse at center,transparent 46%,#dfbaff 47% 48%,transparent 49%),linear-gradient(25deg,#8969b2,#152545)}
+.sea{background:repeating-radial-gradient(ellipse at 30% 120%,#087779 0 15px,#97dfce 16px 19px)}
+small{font-size:12px;color:#516261}
+span{color:#934024}
+p{font:21px/1.35 Georgia;margin:14px 0 4px}
+a{display:inline-block;font-size:14px;color:#05695e;line-height:44px;text-underline-offset:4px}
+footer{text-align:center;padding:32px}

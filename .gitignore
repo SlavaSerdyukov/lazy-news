@@ -1,0 +1,5 @@
+__pycache__/
+mobile.png
+.env*
+.venv/
+.browser/
