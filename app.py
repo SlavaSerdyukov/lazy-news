@@ -1,8 +1,10 @@
 """Offline demo. No general file serving or remote data."""
 import json
 import re
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http import HTTPStatus
+from waitress import create_server
 from pathlib import Path
+from typing import Literal, TypedDict
 
 DAY = "2032-05-17"
 # ID, UTC, shared quantity, Russian and English templates
@@ -19,7 +21,21 @@ EVENTS = (
 )
 
 
-def edition(lang, rows=EVENTS):
+class Card(TypedDict):
+    id: str
+    published: str
+    summary: str
+    source: str
+
+
+class Edition(TypedDict):
+    demo: Literal[True]
+    date: str
+    language: Literal["ru", "en"]
+    events: list[Card]
+
+
+def edition(lang: Literal["ru", "en"], rows=EVENTS) -> Edition:
     result = []
     seen = set()
     for key, clock, count, ru, en in rows:
@@ -29,10 +45,10 @@ def edition(lang, rows=EVENTS):
         for template in (ru, en):
             if template.count('{}') != 1 or re.search('[0-9<>]', template):
                 raise ValueError("Review bilingual templates")
-        result.append(dict(id=key, published=f"{DAY}T{clock}:00Z",
+        result.append(Card(id=key, published=f"{DAY}T{clock}:00Z",
                            summary={"ru": ru, "en": en}[lang].format(count),
                            source=f"/source/{key}"))
-    return dict(demo=True, date=DAY, language=lang, events=result)
+    return Edition(demo=True, date=DAY, language=lang, events=result)
 
 
 def routes():
@@ -51,26 +67,46 @@ def routes():
     return pages
 
 
-class Handler(BaseHTTPRequestHandler):
-    pages = routes()
+PAGES = routes()
+HEADERS = [
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Cache-Control", "no-store"),
+    ("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+     "style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"),
+]
 
-    def do_GET(self):
-        if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
-            self.send_error(400)
-            return
-        mime, body = self.pages.get(self.path, ("text/plain", b"Unknown route"))
-        self.send_response(200 if self.path in self.pages else 404)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'none'; script-src 'self'; style-src 'self'; "
-                         "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
-        self.end_headers()
-        self.wfile.write(body)
+
+def application(env, start_response):
+    path = env["PATH_INFO"]
+    if env["QUERY_STRING"]:
+        path += "?" + env["QUERY_STRING"]
+    status, mime, body = 200, "text/plain", b""
+    if env.get("HTTP_HOST") != "127.0.0.1:" + env["SERVER_PORT"]:
+        status = 400
+    elif env["REQUEST_METHOD"] != "GET":
+        status = 405
+    elif env.get("CONTENT_LENGTH") not in (None, "", "0"):
+        status = 400
+    elif path not in PAGES:
+        status = 404
+    else:
+        mime, body = PAGES[path]
+    headers = HEADERS + [("Content-Type", mime + "; charset=utf-8"),
+                         ("Content-Length", str(len(body)))]
+    if status == 405:
+        headers.append(("Allow", "GET"))
+    start_response(f"{status} {HTTPStatus(status).phrase}", headers)
+    return [body]
+
+
+def server(port: int = 8080):
+    return create_server(
+        application, host="127.0.0.1", port=port, threads=4,
+        connection_limit=64, channel_timeout=15, max_request_header_size=8192,
+        max_request_body_size=1024, expose_tracebacks=False,
+    )
 
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer(("127.0.0.1", 8080), Handler) as server:
-        server.serve_forever()
+    server().run()

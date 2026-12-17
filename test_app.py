@@ -1,8 +1,14 @@
 import unittest
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
-from threading import Thread
-from app import EVENTS, Handler, ThreadingHTTPServer, edition
+from multiprocessing import get_context
+from app import EVENTS, edition, server
+
+
+def serve_test(pipe):
+    httpd = server(0)
+    pipe.send(httpd.effective_port)
+    httpd.run()
 
 
 class Tests(unittest.TestCase):
@@ -23,17 +29,30 @@ class Tests(unittest.TestCase):
                 edition('ru', rows)
 
     def test_http(self):
-        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
-            Thread(target=server.serve_forever, daemon=True).start()
-            self.addCleanup(server.shutdown)
-            base = f'http://127.0.0.1:{server.server_port}'
-            with urlopen(base) as page:
-                self.assertIn("default-src 'none'", page.headers['Content-Security-Policy'])
-            for path in ('/.git/config', '/../app.py', '/api/day?lang=fr',
-                         '/api/day?lang=en&url=http://localhost'):
-                with self.assertRaises(HTTPError) as err:
-                    urlopen(base + path)
-                self.assertEqual(err.exception.code, 404)
+        ctx = get_context("spawn")
+        reader, writer = ctx.Pipe(duplex=False)
+        process = ctx.Process(target=serve_test, args=(writer,))
+        process.start()
+        self.addCleanup(process.join, 5)
+        self.addCleanup(process.terminate)
+        self.addCleanup(reader.close)
+        writer.close()
+        self.assertTrue(reader.poll(10))
+        base = f"http://127.0.0.1:{reader.recv()}"
+        with self.assertRaises(HTTPError) as err:
+            urlopen(base, data=b"x" * 2048, timeout=5)
+        self.assertEqual(err.exception.code, 413)
+        with urlopen(base) as page:
+            self.assertIn("default-src 'none'", page.headers['Content-Security-Policy'])
+        for path in ('/.git/config', '/../app.py', '/api/day?lang=fr',
+                     '/api/day?lang=en&url=http://localhost'):
             with self.assertRaises(HTTPError) as err:
-                urlopen(Request(base, headers={'Host': 'example.invalid'}))
-            self.assertEqual(err.exception.code, 400)
+                urlopen(base + path)
+            self.assertEqual(err.exception.code, 404)
+        with self.assertRaises(HTTPError) as err:
+            urlopen(Request(base, headers={'Host': 'example.invalid'}))
+        self.assertEqual(err.exception.code, 400)
+        for method in ("POST", "PUT", "DELETE", "PATCH"):
+            with self.assertRaises(HTTPError) as err:
+                urlopen(Request(base + "/approve", method=method))
+            self.assertEqual(err.exception.code, 405)
