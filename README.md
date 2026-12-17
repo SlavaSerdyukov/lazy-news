@@ -1,4 +1,4 @@
-# Lazy News · M3a private intake pilot
+# Lazy News · M3b private reader
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -54,7 +54,7 @@ Waitress serves the fixed WSGI read routes with four threads, a connection
 limit of 64, a 15-second idle timeout, 8 KiB header and 1 KiB request body
 limits. There is no access logger in the application. Never send secrets.
 CI verifies the pinned wheel hash and dependency consistency. These checks
-do not scan for vulnerabilities. The mobile UI always uses the built-in demo. The optional selected edition
+do not scan for vulnerabilities. The default mobile UI uses the built-in demo. The optional selected edition
 API is separate and disabled by default.
 
 SQLite suits one trusted operator on a single machine. Keep the database
@@ -221,10 +221,51 @@ M1 verification covered eight unit tests, including CLI behavior, malformed
 batches, collisions, rights tampering and web feed isolation. The M0
 regression check used `mobile.py`.
 
+## M3b private mobile reader
+
+Keep the default server stopped. Follow the rehearsal below through
+`select`, **before withdrawal**, then run `python3 app.py --pilot-db "$db"`
+and open http://127.0.0.1:8080/ on the same machine. Stop with Ctrl+C.
+Use a trusted single-user machine. Loopback restricts network reach but
+does not authenticate local users. Do not forward ports or expose this server.
+The option is mutually exclusive with `--synthetic-db`. The default demo
+and pilot routes are isolated. The CLI remains the only write interface.
+
+The pilot opens the intake database read-only on every GET to
+`/api/pilot`. It projects one selected edition for the current UTC day.
+Selection time determines the edition day. Every card separately shows the
+original publication date. Editors must verify one event per card, one or
+two sentences per language, equivalent facts and correct credits before
+approval. Both languages arrive in one SQLite snapshot. A language tap
+renders the paired text and rechecks for changes. Fixture editions show
+a fiction label and use reserved test domains. No HTTP client follows links
+on the server. User-initiated source and license navigation leaves the pilot.
+
+No current selection, expired review, superseded or revoked item, or database
+failure makes the whole edition unavailable (503). No fallback edition or
+browser storage is used. The visible tab polls every 3.5 seconds and clears
+on failure, hiding or expiry. The display lifetime is capped at six seconds
+per response and ends earlier at review expiry or UTC midnight. Revocation
+is observed on the next check. Browser suspension and timer throttling can
+delay updates. Already delivered data cannot be recalled.
+
+Run `python3 mobile_pilot.py` in an environment with the pinned server
+dependency, Python Playwright and Chromium. It starts an ephemeral loopback
+server with a temporary fixture database and writes a local screenshot.
+
+### Image boundary
+
+The reader always renders a labeled local CSS illustration. A future asset
+record would need a local immutable asset ID and digest, creator, original
+URL, rights holder, credit line, license URL, modification limits, exception
+and identifiable-person checks, alt text in both languages, review and
+expiry dates and a separate revocable display decision. Missing or revoked
+approval must retain the illustration. No image intake or uploads exist.
+
 ## M3a manual intake • private only
 
 The separate `intake.py` CLI accepts short bilingual factual notes. It has
-no network client, HTTP route or publication operation. The M1 importer,
+no network client, HTTP write route or publication operation. The M1 importer,
 M2 database and both web feeds remain unchanged. Use an empty, dedicated
 database in an owner-only Linux directory. Init atomically installs a
 separate schema (application ID 13001, version 301). It refuses M2 files

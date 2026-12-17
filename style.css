@@ -15,3 +15,12 @@ span{color:#934024}
 p{font:21px/1.35 Georgia;margin:14px 0 4px}
 a{display:inline-block;font-size:14px;color:#05695e;line-height:44px;text-underline-offset:4px}
 footer{text-align:center;padding:32px}
+.pilot article{overflow-wrap:anywhere}
+.pilot small{display:block;line-height:1.55;font-size:13px}
+.pilot nav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}
+.pilot time{display:block;color:#516261;font-size:14px;margin-top:10px}
+.pilot h1{margin-bottom:6px}
+.pilot article div{height:120px}
+.pilot figure{margin:0 0 14px}
+.pilot figure div{margin-bottom:6px}
+.pilot figcaption{color:#405455;font-size:13px;line-height:1.5}

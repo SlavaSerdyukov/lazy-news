@@ -1,0 +1,73 @@
+"""Optional touch browser smoke against the actual loopback pilot service."""
+import os
+import tempfile
+from pathlib import Path
+from threading import Thread
+from datetime import timedelta
+from unittest.mock import patch
+
+from playwright.sync_api import sync_playwright
+
+import intake
+from app import server
+from test_reader import fixture
+
+
+def smoke(page, path):
+    httpd = server(0, pilot=path)
+    base = f"http://127.0.0.1:{httpd.effective_port}"
+    Thread(target=httpd.run, daemon=True).start()
+    page.set_default_timeout(9500)
+    outside = []
+    page.on("request", lambda req: outside.append(req.url) if not req.url.startswith(base + "/") else None)
+    page.goto(base)
+    page.get_by_text("Выпуск недоступен").wait_for()
+    assert page.locator("article").count() == 0
+    row = fixture(path)
+    page.get_by_text(row["ru"]).wait_for()
+    assert page.locator("figcaption").is_visible()
+    assert page.locator("figcaption").inner_text() == "Иллюстрация · не фото события"
+    page.get_by_text("С помощью ИИ", exact=False).wait_for()
+    page.get_by_text("EN", exact=True).tap()
+    page.get_by_text(row["en"]).wait_for()
+    assert page.locator("figcaption").is_visible()
+    assert page.locator("figcaption").inner_text() == "Illustration · not a news photograph"
+    page.get_by_text("Fiction ·", exact=False).wait_for()
+    page.get_by_text("Limited sources", exact=False).wait_for()
+    page.get_by_text("Abridged and translated · AI-assisted").wait_for()
+    page.get_by_text("Fictional Desk · Example Writer").wait_for()
+    assert page.locator("article time").inner_text().endswith(row["published"])
+    assert page.locator("a").first.get_attribute("href") == row["url"]
+    assert page.locator("a").last.get_attribute("href") == row["license"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not page.locator("img").count()
+    page.screenshot(path="mobile.png")
+
+    def unsafe(route):
+        data = route.fetch().json()
+        data["cards"][0]["source"] = "javascript:alert(1)"
+        route.fulfill(json=data)
+
+    page.route("**/api/pilot", unsafe)
+    page.reload()
+    page.get_by_text("Выпуск недоступен").wait_for()
+    assert not page.locator("a").count()
+    page.unroute("**/api/pilot", unsafe)
+    page.get_by_text(row["ru"]).wait_for()
+    with patch("intake.now", return_value=intake.now() + timedelta(days=1)):
+        page.get_by_text("Выпуск недоступен").wait_for()
+        assert not page.locator("article").count()
+    page.get_by_text(row["ru"]).wait_for()
+    with intake.database(path) as db:
+        intake.decide(db, 1, "revoke")
+    page.get_by_text("Выпуск недоступен").wait_for()
+    assert not page.locator("article").count()
+    assert not outside
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROME"))
+        page = browser.new_page(viewport=dict(width=375, height=812), is_mobile=True, has_touch=True)
+        smoke(page, Path(folder) / "test.sqlite3")
+        browser.close()
