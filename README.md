@@ -267,7 +267,9 @@ Use the one-line JSON fields in `test_assets.metadata`. Supply the original
 file's lowercase SHA-256, exact article URL and matching provider policy and
 license URLs. Only canonical ESO image pages matching
 `https://www.eso.org/public/images/esoNNNNa/` (four digits and one lowercase
-letter) and separate fictional pages are supported. Follow the
+letter) and separate fictional pages are supported. The image ID must
+equal the approved article ID plus one lowercase letter. Verify the actual
+association on the image page even when these IDs match. Follow the
 [ESO conditions](https://www.eso.org/public/outreach/copyright/). Provide
 both alt texts. Use UTC seconds ending in Z. Review must follow or coincide
 with article review and expire within 24 hours. The application checks the

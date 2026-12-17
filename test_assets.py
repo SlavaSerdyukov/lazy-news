@@ -51,6 +51,21 @@ class Assets(unittest.TestCase):
             with self.assertRaises((ValueError, struct.error, zlib.error)):
                 assets.sanitize(invalid)
 
+    def test_image_must_match_release(self):
+        for provider, item, other, images in (
+            ("fixture", "demo0001", "demo0002", "https://fixture.invalid/images/"),
+            ("eso", "eso0000", "eso0001", "https://www.eso.org/public/images/"),
+        ):
+            prefix, _, credit, policy, license_url = intake.PROVIDERS[provider]
+            row = dict(self.row, provider=provider, item=item, url=prefix + item + "/",
+                       credit=credit, policy=policy, license=license_url)
+            with self.subTest(provider=provider):
+                for suffix in ("a", "b"):
+                    page = images + item + suffix + "/"
+                    self.assertEqual(assets.review(metadata(row, page=page), row)["page"], page)
+                with self.assertRaises(ValueError):
+                    assets.review(metadata(row, page=images + other + "a/"), row)
+
     def test_denials(self):
         for change in (dict(page="https://fixture.invalid/../demo0001a/"),
                        dict(page="https://www.eso.org/public/images/eso0001a/"),

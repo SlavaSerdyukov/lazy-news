@@ -60,6 +60,20 @@ def smoke(page, path):
     page.get_by_text("без обрезки", exact=False).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path="mobile.png")
+    def mismatched_image(route):
+        data = route.fetch().json()
+        data["cards"][0]["image"]["page"] = "https://fixture.invalid/images/demo0002a/"
+        route.fulfill(json=data)
+
+    requested = []
+    page.on("request", lambda req: requested.append(req.url) if "/media/" in req.url else None)
+    page.route("**/api/pilot", mismatched_image)
+    page.reload()
+    page.get_by_text("Иллюстрация · не фото события").wait_for()
+    assert not requested
+    assert not page.locator("figure a").count()
+    page.unroute("**/api/pilot", mismatched_image)
+    page.get_by_text("Fictional Desk / Example Artist", exact=True).wait_for()
     with intake.database(path) as db:
         assets.revoke(db, digest)
     page.get_by_text("Иллюстрация · не фото события").wait_for()

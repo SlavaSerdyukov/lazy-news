@@ -25,10 +25,10 @@ function link(label, url) {
 function attachImage(figure, item, fixture) {
   const image = item.image
   if (!image) return
-  const pattern = fixture ? /^https:\/\/fixture\.invalid\/images\/demo[0-9]{4}[a-z]\/$/
-    : /^https:\/\/www\.eso\.org\/public\/images\/eso[0-9]{4}[a-z]\/$/
+  const pattern = fixture ? /^https:\/\/fixture\.invalid\/images\/(demo[0-9]{4})[a-z]\/$/
+    : /^https:\/\/www\.eso\.org\/public\/images\/(eso[0-9]{4})[a-z]\/$/
   if (typeof image.id !== 'string' || !/^[a-f0-9]{64}$/.test(image.id) ||
-      typeof image.page !== 'string' || !pattern.test(image.page) ||
+      typeof image.page !== 'string' || pattern.exec(image.page)?.[1] !== item.source.split('/').at(-2) ||
       !Number.isInteger(image.lifetime) || image.lifetime > 86400000 ||
       ![image.creator, image.credit, image.alt_ru, image.alt_en].every(v => typeof v === 'string' && v.trim())) return
 

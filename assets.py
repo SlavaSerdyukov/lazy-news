@@ -78,11 +78,12 @@ def review(raw, row):
             type(v) is not str or not 1 <= len(v) <= 280 or not v.isprintable()
             or v != v.strip() or "<" in v or ">" in v for v in m.values())):
         raise ValueError("metadata")
-    page = (r"https://www\.eso\.org/public/images/eso[0-9]{4}[a-z]/"
-            if row["provider"] == "eso" else r"https://fixture\.invalid/images/demo[0-9]{4}[a-z]/")
+    page = (r"https://www\.eso\.org/public/images/(eso[0-9]{4})[a-z]/"
+            if row["provider"] == "eso" else r"https://fixture\.invalid/images/(demo[0-9]{4})[a-z]/")
+    match = re.fullmatch(page, m["page"])
     start, end = map(intake.timestamp, (m["reviewed"], m["expires"]))
     if (not re.fullmatch("[a-f0-9]{64}", m["original_sha256"])
-            or not re.fullmatch(page, m["page"]) or m["article"] != row["url"]
+            or not match or match[1] != row["item"] or m["article"] != row["url"]
             or m["license"] != row["license"] or m["policy"] != row["policy"]
             or m["rights"] != "verified-private-display-lossless-recompression-strip-text"
             or any(m[k] != "none" for k in ("people", "exceptions", "endorsement", "credit_links"))
