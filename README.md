@@ -1,4 +1,4 @@
-# Lazy News · M2a service foundation
+# Lazy News · M2b synthetic editorial pilot
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -41,19 +41,21 @@ GET routes. `/api/day?lang=ru` and `/api/day?lang=en` return JSON with
 `summary` and `source`. Both languages share the ID, quantity and time.
 `/source/{id}` returns plain text. Other paths return 404.
 
-The app has no database, keys, URL fetcher, model or external requests.
+The default demo runs without a database. With `--synthetic-db`, the private
+loopback API reads the selected synthetic edition from SQLite in read-only
+mode. Neither mode uses keys, fetches URLs, calls models or sends external requests.
 `feed.js` renders text through `textContent`, checks the source path against
 the ID and ignores stale responses. CSP restricts resources. Template
 validation can miss changes in meaning and duplicate events under other IDs.
 
-## M2a private editorial pilot
+## Private editorial commands
 
 Waitress serves the fixed WSGI read routes with four threads, a connection
 limit of 64, a 15-second idle timeout, 8 KiB header and 1 KiB request body
 limits. There is no access logger in the application. Never send secrets.
 CI verifies the pinned wheel hash and dependency consistency. These checks
-do not scan for vulnerabilities. The browser still receives only the built-in
-demo, even when an editorial database exists.
+do not scan for vulnerabilities. The mobile UI always uses the built-in demo. The optional selected edition
+API is separate and disabled by default.
 
 SQLite suits one trusted operator on a single machine. Keep the database
 outside the checkout in an owner-only directory on local storage. Init creates
@@ -74,16 +76,19 @@ umask 077
 db="$(mktemp -d)/pilot.sqlite3"
 python3 editorial.py "$db" init
 python3 editorial.py "$db" stage < sample.json
+python3 editorial.py "$db" grant
 python3 editorial.py "$db" approve liro 1
 python3 editorial.py "$db" preview
+selection=$(python3 editorial.py "$db" select 0 1)
 python3 editorial.py "$db" correct liro 1
 python3 editorial.py "$db" approve liro 2
+python3 editorial.py "$db" select "$selection" 2
 python3 editorial.py "$db" withdraw liro 2
 python3 editorial.py "$db" preview
 ```
 
 The first preview contains one synthetic pair. The last is empty. Use the
-revision IDs returned by stage and correct. Init installs schema version 1
+revision IDs returned by stage and correct. Init installs version 2 or upgrades version 1
 transactionally and rejects newer versions. Tests use temporary databases.
 Each article version stores its evidence text, source via event, publication
 and capture times and a hash of the normalized record. Source and edition
@@ -99,12 +104,50 @@ and fixed translations together. The correction example offers one alternate
 English wording for liro. There is no free-text editor or independent factual
 verification. SQLite history is mutable by anyone with file access.
 
-### M2b work remaining for issue #5
+### Rights, selection and revocation
 
-Define general typed article and response schemas, independently reviewed
-evidence, source rights revocation, editor identity and authorization,
+The CLI uses the real Linux UID as the operator ID and checks ownership
+and effective UID. It relies on OS authentication. Shared accounts cannot
+distinguish individuals. No password, token or HTTP editor is provided.
+The audit table records UID, action, UTC time and affected IDs. Earlier
+version 1 decisions retain their history without invented operator IDs.
+After upgrade, rights and selection start empty. Existing approvals still
+require an explicit grant, selection and full evidence revalidation.
+
+Only the fixture source can receive a synthetic grant. Run
+`python3 editorial.py "$db" reject liro 1` on a pending draft to reject it
+instead of approving it. Run `python3 editorial.py "$db" revoke` after a
+grant to disable that database permanently for selection and approval.
+The review process checks exact allowlisted text, translation, timestamps,
+credit, license and record digest. It cannot establish legal rights.
+
+After the first select in the walkthrough, before correcting the item, run
+`python3 app.py --synthetic-db "$db"` with the default server stopped.
+In another terminal use `curl http://127.0.0.1:8080/api/selected`.
+This opt-in route opens SQLite in read-only mode. It returns both languages
+in one snapshot, marked demo and non-publishable. The server account still
+owns the file in this local setup. The route returns 404 without the option
+and 503 when unavailable. No live feed exists.
+
+Select takes the previous selection ID (0 initially) followed by ordered,
+unique, approved revision IDs for one day. Save the returned selection ID.
+A stale selection attempt fails. A correction, rejection, newer capture,
+withdrawal, invalid evidence or revoked rights invalidates the affected
+selection as a whole. It never falls back to an older edition.
+
+For offline recovery, run `python3 editorial.py "$db" archive "$db.backup"`.
+Use a new destination in a private directory. SQLite copies a consistent
+snapshot, checks integrity and records a terminal revocation before exposing
+the file. Open the copy directly for offline inspection of evidence and
+history. Never replace a running database with an old snapshot. Recovery
+of publication authority requires a separate review and is out of scope.
+
+### Remaining work for issue #5
+
+Extend the typed fixture model to real providers, independent evidence
+review, per-provider rights and individual authenticated editor roles,
 arbitrary corrections, cross-source deduplication, edition selection and
-atomic live feed publication. Add backup and recovery tests, dependency
+atomic live feed publication. Add operational recovery drills, dependency
 advisory scanning and production request/logging controls. Keep ingestion,
 models and external exposure disabled pending separate approval.
 
