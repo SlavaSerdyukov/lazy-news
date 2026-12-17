@@ -1,0 +1,217 @@
+"""Private manual intake. No HTTP, asset fetching, model calls or publication."""
+import argparse
+import hashlib
+import json
+import os
+import unicodedata
+import re
+import sqlite3
+import sys
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from editorial import connect
+from importer import timestamp, unique
+
+LIMIT = 4096
+PROVIDERS = {
+    "eso": ("https://www.eso.org/public/news/", r"eso[0-9]{4}", "ESO",
+            "https://www.eso.org/public/outreach/copyright/",
+            "https://creativecommons.org/licenses/by/4.0/"),
+    "fixture": ("https://fixture.invalid/releases/", r"demo[0-9]{4}", "Fictional Desk",
+                "https://fixture.invalid/policy", "https://fixture.invalid/license"),
+}
+FIELDS = set("provider item url published captured author credit policy license reviewed "
+             "rights exceptions locator ru en changes ai images".split())
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def validate(raw: bytes):
+    if len(raw) > LIMIT:
+        raise ValueError("size")
+    row = json.loads(raw.decode(), object_pairs_hook=unique)
+    if (not isinstance(row, dict) or row.keys() != FIELDS
+            or any(type(v) is not str or not 1 <= len(v) <= 280 or v != v.strip()
+                   or not v.isprintable() or '<' in v or '>' in v for v in row.values())):
+        raise ValueError("schema")
+    provider = row["provider"]
+    if provider not in PROVIDERS:
+        raise ValueError("provider")
+    prefix, pattern, credit, policy, license_url = PROVIDERS[provider]
+    if (not re.fullmatch(pattern, row["item"]) or row["url"] != prefix + row["item"] + "/"
+            or row["credit"] != credit or row["policy"] != policy or row["license"] != license_url
+            or row["rights"] != "private-storage-summary-translation"
+            or row["exceptions"] != "checked-first-party-text-only"
+            or row["images"] != "denied" or row["changes"] != "abridged-and-translated"
+            or row["ai"] not in ("none", "AI-assisted summary and translation")):
+        raise ValueError("scope")
+    captured, reviewed = timestamp(row["captured"]), timestamp(row["reviewed"])
+    published = datetime.strptime(row["published"], "%Y-%m-%d").date()
+    current = now()
+    if (published.isoformat() != row["published"] or published > captured.date()
+            or not captured <= reviewed <= current < reviewed + timedelta(hours=24)):
+        raise ValueError("dates")
+    if not any("CYRILLIC" in unicodedata.name(c, "") and c.isalpha() for c in row["ru"]) or not re.search("[A-Za-z]", row["en"]):
+        raise ValueError("languages")
+    return row
+
+
+SCHEMA = (
+    """CREATE TABLE record(id INTEGER PRIMARY KEY, url TEXT NOT NULL,
+       captured TEXT NOT NULL, payload TEXT NOT NULL, digest TEXT NOT NULL UNIQUE,
+       UNIQUE(url,captured)) STRICT""",
+    """CREATE TABLE decision(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL REFERENCES record,
+       action TEXT NOT NULL CHECK(action IN ('stage','approve','withdraw','revoke')),
+       uid INTEGER NOT NULL, at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+       UNIQUE(revision, action)) STRICT""",
+    """CREATE TABLE edition(id INTEGER PRIMARY KEY, revisions TEXT NOT NULL,
+       uid INTEGER NOT NULL, at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT""",
+    "PRAGMA application_id=13001", "PRAGMA user_version=301",
+)
+
+
+@contextmanager
+def database(path: Path, init=False, readonly=False):
+    db = connect(path, create=init, readonly=readonly)
+    try:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("BEGIN" if readonly else "BEGIN IMMEDIATE")
+        identity = (db.execute("PRAGMA application_id").fetchone()[0],
+                    db.execute("PRAGMA user_version").fetchone()[0])
+        if init and identity == (0, 0) and not db.execute("SELECT 1 FROM sqlite_master").fetchone():
+            for statement in SCHEMA:
+                db.execute(statement)
+        elif identity != (13001, 301):
+            raise ValueError("foreign database")
+        yield db
+        db.commit()
+    finally:
+        db.close()
+
+
+def log(db, rid, action):
+    db.execute("INSERT INTO decision(revision,action,uid) VALUES(?,?,?)",
+               (rid, action, os.getuid()))
+
+
+def latest(db, url):
+    return db.execute("""SELECT r.id,r.captured,d.action FROM record r
+        JOIN decision d ON r.id=d.revision WHERE r.url=?
+        ORDER BY r.id DESC,d.id DESC LIMIT 1""", (url,)).fetchone()
+
+
+def fingerprint(row):
+    # Reading the same reviewed version again is not a correction.
+    version = {k: v for k, v in row.items() if k != "captured"}
+    return hashlib.sha256(json.dumps(version, sort_keys=True).encode()).hexdigest()
+
+
+def stage(db, raw):
+    row = validate(raw)
+    payload = json.dumps(row, sort_keys=True, ensure_ascii=False)
+    digest = fingerprint(row)
+    prior = db.execute("SELECT id FROM record WHERE digest=?", (digest,)).fetchone()
+    if prior:
+        return prior[0]
+    last = latest(db, row["url"])
+    if last and (last[2] == "revoke" or row["captured"] <= last[1]):
+        raise ValueError("revoked or stale")
+    if last:
+        old = db.execute("SELECT payload FROM record WHERE id=?", (last[0],)).fetchone()[0]
+        if row["reviewed"] <= json.loads(old)["reviewed"]:
+            raise ValueError("fresh review required")
+    rid = db.execute("INSERT INTO record(url,captured,payload,digest) VALUES(?,?,?,?)",
+                     (row["url"], row["captured"], payload, digest)).lastrowid
+    log(db, rid, "stage")
+    return rid
+
+
+def check(db, rid, action):
+    record = db.execute("SELECT url,captured,payload,digest FROM record WHERE id=?", (rid,)).fetchone()
+    if not record:
+        raise ValueError("unknown revision")
+    url, stamp, payload, digest = record
+    if latest(db, url) != (rid, stamp, action):
+        raise ValueError("stale decision")
+    row = validate(payload.encode())
+    if (row["url"] != url or row["captured"] != stamp
+            or fingerprint(row) != digest):
+        raise ValueError("provenance")
+    return row
+
+
+def decide(db, rid, action):
+    if action == "approve":
+        check(db, rid, "stage")
+    else:
+        # Allow takedown even after evidence expires.
+        row = db.execute("SELECT url FROM record WHERE id=?", (rid,)).fetchone()
+        current = latest(db, row[0]) if row else None
+        if (not current or current[0] != rid or current[2] == "revoke"
+                or action not in ("withdraw", "revoke")
+                or (action == "withdraw" and current[2] == "withdraw")):
+            raise ValueError("invalid takedown")
+    log(db, rid, action)
+
+
+def assemble(db, ids):
+    if (type(ids) is not list or not 1 <= len(ids) <= 8
+            or any(type(i) is not int for i in ids) or len(set(ids)) != len(ids)):
+        raise ValueError("edition")
+    rows = [check(db, rid, "approve") for rid in ids]
+    if len({r["provider"] for r in rows}) != 1:
+        raise ValueError("mixed fixture and real data")
+    return dict(private=True, publishable=False, synthetic=rows[0]["provider"] == "fixture",
+                records=rows)
+
+
+def select(db, expected, ids):
+    if db.execute("SELECT coalesce(max(id),0) FROM edition").fetchone()[0] != expected:
+        raise ValueError("stale edition")
+    assemble(db, ids)
+    return db.execute("INSERT INTO edition(revisions,uid) VALUES(?,?)",
+                      (json.dumps(ids), os.getuid())).lastrowid
+
+
+def preview(db):
+    row = db.execute("SELECT id,revisions FROM edition ORDER BY id DESC LIMIT 1").fetchone()
+    if not row:
+        raise ValueError("no edition")
+    return dict(edition=row[0], **assemble(db, json.loads(row[1])))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", type=Path)
+    commands = parser.add_subparsers(dest="action", required=True)
+    for action in ("init", "stage", "preview"):
+        commands.add_parser(action)
+    for action in ("approve", "withdraw", "revoke"):
+        commands.add_parser(action).add_argument("revision", type=int)
+    cmd = commands.add_parser("select")
+    cmd.add_argument("expected", type=int)
+    cmd.add_argument("ids", nargs="+", type=int)
+    args = parser.parse_args()
+    result = None
+    with database(args.path, init=args.action == "init", readonly=args.action == "preview") as db:
+        if args.action == "stage":
+            result = stage(db, sys.stdin.buffer.read(LIMIT + 1))
+        elif args.action == "preview":
+            result = preview(db)
+        elif args.action == "select":
+            result = select(db, args.expected, args.ids)
+        elif args.action != "init":
+            decide(db, args.revision, args.action)
+    if result is not None:
+        print(json.dumps(result, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, sqlite3.Error, OverflowError, RecursionError):
+        sys.exit("Manual intake rejected")

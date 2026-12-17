@@ -1,4 +1,4 @@
-# Lazy News · M2b synthetic editorial pilot
+# Lazy News · M3a private intake pilot
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -220,3 +220,81 @@ checks. Changing `ACCESS` alone cannot enable real imports.
 M1 verification covered eight unit tests, including CLI behavior, malformed
 batches, collisions, rights tampering and web feed isolation. The M0
 regression check used `mobile.py`.
+
+## M3a manual intake • private only
+
+The separate `intake.py` CLI accepts short bilingual factual notes. It has
+no network client, HTTP route or publication operation. The M1 importer,
+M2 database and both web feeds remain unchanged. Use an empty, dedicated
+database in an owner-only Linux directory. Init atomically installs a
+separate schema (application ID 13001, version 301). It refuses M2 files
+and unknown versions. Never pass this file to the synthetic web service.
+
+### Rehearse with a fictional record
+
+From the repository root in the activated environment, run
+
+```sh
+umask 077
+dir=$(mktemp -d)
+db="$dir/manual.sqlite3"
+python3 intake.py "$db" init
+python3 - <<'PY' > "$dir/record.json"
+import json
+from datetime import datetime, timezone
+from test_intake import SAMPLE
+stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+print(json.dumps(dict(SAMPLE, published=stamp[:10], captured=stamp, reviewed=stamp)))
+PY
+python3 intake.py "$db" stage < "$dir/record.json"
+python3 intake.py "$db" approve 1
+python3 intake.py "$db" select 0 1
+python3 intake.py "$db" preview
+python3 intake.py "$db" withdraw 1
+```
+
+Use the returned revision IDs. Select takes the expected previous edition ID
+(0 initially) and one to eight distinct revision IDs. It returns the new ID.
+After withdrawal preview exits with an error. Revoke with
+`python3 intake.py "$db" revoke 1` to permanently block that article URL in
+this database. Withdraw or revoke the latest revision immediately if a
+source disappears, changes or loses clearance. A rejected input alone
+does not change a previous decision. There is no automatic monitoring.
+
+### Operator contract
+
+Use [the fixture fields](test_intake.py) as the exact JSON schema. One UTF-8
+object up to 4096 bytes, printable strings up to 280 characters each. The
+only non-fixture provider is `eso`. Before recording a positive decision:
+
+1. Open the [official release index](https://www.eso.org/public/news/) manually.
+   Confirm the page is an ESO press release, its exact ID and original day.
+   Use `https://www.eso.org/public/news/esoNNNN/` with four ASCII digits.
+   Record the displayed author or institutional issuer, credit `ESO`, and
+   cite a section or paragraph in `locator`. Never submit copied articles,
+   external quotes, linked research papers, photos or embedded media.
+2. Check the specific item for exceptions and verify the
+   [ESO notice](https://www.eso.org/public/outreach/copyright/) and
+   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) at review time.
+   Set policy and license to those exact URLs. The rights and exceptions
+   strings in the sample attest to first-party text clearance for private
+   storage, summarization and translation only. If uncertain, stop. Keep
+   images denied. Other providers, including Global Voices, are disabled.
+3. Write independent RU and EN notes on the same facts. Record abridgment
+   and translation. Use `ai` value `none` only for entirely human work or
+   `AI-assisted summary and translation` for that exact modification.
+   Other changes are unsupported. Do not transfer content to models.
+   Review both notes, credits, original link and notices together.
+4. Use YYYY-MM-DD for publication and UTC seconds ending in Z for capture
+   and review. Approval, selection and preview recheck the 24-hour review
+   window. A new review or correction requires later capture and review
+   times and creates a new draft. Replaying the same reviewed content
+   with only a different capture time returns its original ID. New drafts
+   invalidate affected selections immediately. No partial edition or fallback.
+
+The operator UID and decisions are local audit data. File owners can edit
+them. The digest covers normalized notes and review metadata excluding
+capture time. It cannot prove source authenticity, factual accuracy,
+language equivalence, disclosure accuracy or legal rights. An article URL
+identifies one record stream. Cross-source event matching, secure retention,
+independent editor authentication and live publication remain out of scope.
