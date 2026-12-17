@@ -1,102 +1,108 @@
-# Ленивые новости · Lazy News M0
+# Lazy News · M0
 
-Мобильный обзор мира за день для читателя, который хочет быстро узнать суть
-и проверить источник. Один ID — одно событие, одно-два предложения без
-кликбейта, иллюстрация, время публикации UTC и ссылка. Переключатель RU/EN
-сохраняет состав и порядок. После последней карточки выпуск заканчивается.
+A mobile daily world briefing for readers who want the essentials and a
+way to check the source. Each event has one ID and one card with one or two
+sentences free of clickbait, an illustration, a UTC publication time and a
+source link. Switching between RU and EN preserves the events and their
+order. The edition ends after the last card.
 
-Здесь все три события 17 мая 2032 года вымышлены. Источники — локальные
-тестовые записи из тех же шаблонов. Они позволяют проверить навигацию,
-но не являются независимым подтверждением. Иллюстрации сделаны в CSS.
+All three events dated May 17, 2032 are fictional. Local source records use
+the same templates as the cards. They exercise navigation and provide no
+independent corroboration. CSS supplies the illustrations.
 
-## Запуск
+## Run locally
 
-Python 3.11+, стандартная библиотека. Из корня checkout выполнить
-`python3 app.py`, открыть http://127.0.0.1:8080/ на этой же машине.
-Остановка Ctrl+C. Host проверяется строго. Сервер предназначен только
-для локального демо, не публиковать его в сети.
+Use Python 3.11 or later. The app uses only the standard library. From the
+repository root, run `python3 app.py` and open http://127.0.0.1:8080/ on the
+same machine. Stop with Ctrl+C. The server strictly checks the Host header.
+Keep this demo local and never expose it to the network.
 
-- `python3 -m unittest -v` запускает независимые тесты.
-- Для дополнительной проверки нужен Python Playwright с Chromium.
-  Пока сервер работает, в другом терминале выполнить `python3 mobile.py`.
-  Можно задать CHROME с абсолютным путём к бинарнику. Снимок mobile.png
-  остаётся локально.
+- Run `python3 -m unittest -v` for standalone tests.
+- The optional browser smoke test requires Python Playwright and Chromium.
+  With the server running, run `python3 mobile.py` in a second terminal.
+  Set `CHROME` to an absolute browser executable path if needed. The screenshot
+  stays local in `mobile.png`.
 
-## Архитектура и границы доверия
+## Architecture and trust boundaries
 
-app.py при старте проверяет встроенные записи и строит таблицу разрешённых
-GET-маршрутов. /api/day?lang=ru и /api/day?lang=en отдают JSON с demo,
-date, language и events[]. Поля события — id, published, summary и source.
-Оба языка используют общий ID, число и время. /source/{id} отдаёт plain text.
-Другие пути возвращают 404. Нет БД, ключей, загрузчика URL, модели и
-внешних запросов приложения. feed.js вставляет текст через textContent,
-сверяет путь с ID и игнорирует устаревшие ответы. CSP ограничивает ресурсы.
-Проверка шаблонов не выявит смысловой подмены или дубля под другим ID.
+At startup, `app.py` validates built-in records and builds a fixed table of
+GET routes. `/api/day?lang=ru` and `/api/day?lang=en` return JSON with
+`demo`, `date`, `language` and `events[]`. Each event has `id`, `published`,
+`summary` and `source`. Both languages share the ID, quantity and time.
+`/source/{id}` returns plain text. Other paths return 404.
 
-## Блокеры следующих этапов
+The app has no database, keys, URL fetcher, model or external requests.
+`feed.js` renders text through `textContent`, checks the source path against
+the ID and ignores stale responses. CSP restricts resources. Template
+validation can miss changes in meaning and duplicate events under other IDs.
 
-1. **M1 — источники.** Согласовать права на текст и фото по каждому
-   поставщику. Вести реестр URL, издателя, автора, лицензии, условий показа,
-   времени, версии и исправлений. Без прав на фото оставлять CSS.
-   Изолировать импорт от публичного API. Только разрешённые HTTPS-хосты,
-   контроль исходящего трафика, DNS и IP при соединении, запрет внутренних,
-   link-local и metadata адресов, редиректов и произвольных URL.
-   Ограничить размер, тип и время ответа. Проверять канонические URL,
-   хеши и совпадения места, участников и времени. Спорные слияния вручную.
-2. **M2 — качество.** Текст статьи недоверенный. Отделить от инструкций,
-   исключить доступ модели к сети, инструментам и секретам. Сначала собрать
-   факты с привязкой к фрагментам, затем обе версии из одной записи.
-   Проверять схему, числа, имена, даты, отрицания и степень уверенности.
-   Расхождение или конфликт источников блокирует обе версии до проверки.
-   На размеченном наборе измерить неподтверждённые утверждения, пропуски,
-   расхождения и дубли. Включить примеры prompt injection.
-3. **M3 — закрытый пилот.** Утвердить критерии качества и редактора,
-   провести независимый review прав и безопасности, тесты XSS/SSRF,
-   проверку зависимостей и секретов. До сети заменить http.server,
-   настроить TLS, лимиты, управление ключами, минимизацию логов, мониторинг,
-   отзыв выпуска и откат. Проверить реальные телефоны. Отдельное разрешение
-   владельца обязательно.
+## Roadmap and release blockers
 
-## Проверено в M0
+1. **M1 — Sources.** Secure text and photo rights from each provider.
+   Record URLs, publishers, authors, licenses, display terms, times,
+   versions and corrections. Use CSS when photo rights are missing.
+   Isolate import from the public API. Allow only approved HTTPS hosts.
+   Control outbound traffic and check DNS and IP addresses at connection
+   time. Block internal, link-local and metadata addresses, redirects and
+   arbitrary URLs. Limit response size, type and duration. Compare canonical
+   URLs, hashes, places, participants and times. Review ambiguous merges manually.
+2. **M2 — Quality.** Treat articles as untrusted data. Separate them from
+   instructions and deny the model access to networks, tools and secrets.
+   Tie facts to supporting passages before generating both languages from
+   one record. Check schema, numbers, names, dates, negation and uncertainty.
+   Hold both versions for review if they disagree or sources conflict.
+   Measure unsupported claims, omissions, discrepancies and duplicates on
+   labeled examples. Include prompt injection cases.
+3. **M3 — Closed pilot.** Approve quality criteria and designate an editor.
+   Require independent rights and security reviews, XSS and SSRF tests,
+   dependency checks and secret scanning. Before network exposure, replace
+   `http.server` and configure TLS, rate limits, key management, minimal
+   logging, monitoring, edition withdrawal and rollback. Test physical
+   phones and obtain separate owner approval.
 
-Три unittest прошли (пары и числа, отказ на некорректных данных и дублях,
-HTTP-маршруты, Host и CSP). mobile.py прошёл на Chromium из
-@sparticuz/chromium 149 через Playwright, 375×812 с эмуляцией touch.
-Визуально проверен русский экран. Автоматически проверены переключение
-на EN, три карточки, отсутствие горизонтального переполнения EN,
-переход к записи, возврат к RU и вывод подставленного HTML как текста.
-Физические устройства, Safari, реальная редакционная цепочка и
-устойчивость к нагрузке не проверялись.
+## M0 verification
 
-## M1 · закрытый офлайн-импорт
+Three unit tests passed covering language pairs and quantities, invalid
+records and duplicates, HTTP routes, Host and CSP. Playwright ran
+`mobile.py` with Chromium from `@sparticuz/chromium` 149 at 375×812 with
+touch emulation. The Russian screen was visually inspected. Automated checks
+covered switching to EN, three cards, no horizontal overflow in EN, opening
+a source, returning to RU and rendering injected HTML as text. Physical
+devices, Safari, a real editorial pipeline and load resistance remain untested.
 
-[Реестр и проверка прав](SOURCES.md). Из корня проекта запустить
-`python3 importer.py < sample.json`. На stdout один JSON с полями
-status=synthetic-draft, publishable=false, records, imported и input_sha256.
-При отказе код 1, сообщение в stderr, черновиков нет. CLI ничего не сохраняет.
-Приложение M0 не читает результат и не раздаёт файлы импорта.
+## M1 · Private offline import
 
-Вход — UTF-8 JSON до 32768 байт, массив из 1–32 объектов строго по образцу,
-значения — строки до 300 символов. published и captured в UTC до секунд.
-Разрешены только две синтетические записи из REVIEWED. Добавление записи
-требует ревью кода. URL сравниваются буквально с известными адресами.
-Альтернативные написания отклоняются. В пределах пакета повтор любого ID
-или URL отклоняет весь пакет. Между запусками состояния нет.
+See the [source registry and rights assessment](SOURCES.md). From the
+repository root, run `python3 importer.py < sample.json`. Success writes
+one JSON object to stdout with `status=synthetic-draft`, `publishable=false`,
+`records`, `imported` and `input_sha256`. Rejection exits with code 1 and a
+message on stderr, producing no drafts. The CLI persists nothing. The M0
+app neither consumes the result nor serves import files.
 
-### Модель угроз и границы
+Input must be a UTF-8 JSON array of 1–32 objects matching the sample exactly
+in structure, up to 32,768 bytes total. Values are strings of up to 300
+characters. Use UTC with second precision for `published` and `captured`.
+Only the two synthetic records in `REVIEWED` are eligible. Adding a record
+requires code review. URLs must match known addresses literally. Alternate
+spellings fail. Any repeated ID or URL rejects the entire batch. No state
+survives between runs.
 
-Ввод недоверенный. Подмена лицензии, текста, адреса или авторства проверяется
-по локальному списку. Сетевого клиента, XML, изображений и интерпретации
-инструкций нет. Лимит применяется до разбора. CLI не отражает ошибочный ввод.
-Доверяем коду, локальному оператору и каналу вывода. Хеш идентифицирует
-байты, не удостоверяет автора. captured заявлен оператором, проверяются
-формат и порядок относительно публикации, допускаются вымышленные даты.
-Код не доказывает истинность фактов или прав.
+### Threat model and limits
 
-Перед M2 нужны проверяемое происхождение реальных материалов, договорённость
-о хранении и передаче модели, контроль отзыва лицензий, постоянный индекс
-версий и дублей, разбор конфликтов редактором и проверка двуязычных фактов.
-Смена одного статуса ACCESS не открывает импорт реальных данных.
+Treat input as untrusted. A local allowlist checks the license, text, URL
+and attribution. The importer has no network client, XML processing,
+images or instruction execution. It limits input before parsing. The CLI
+does not echo invalid input. We trust the code, local operator and output
+channel. The hash identifies bytes and cannot authenticate an author.
+The operator supplies `captured`. Validation checks its format and order
+relative to publication and permits fictional dates. The code cannot
+establish factual accuracy or legal rights.
 
-Проверки M1 — 8 unittest, включая CLI, отклонение повреждённых пакетов,
-коллизий и подмены прав, изоляцию веб-ленты. Регрессия M0 — mobile.py.
+M2 requires verifiable provenance for real material, agreed storage and
+model transfer rights, license revocation controls, a persistent version
+and duplicate index, editorial conflict resolution and bilingual fact
+checks. Changing `ACCESS` alone cannot enable real imports.
+
+M1 verification covered eight unit tests, including CLI behavior, malformed
+batches, collisions, rights tampering and web feed isolation. The M0
+regression check used `mobile.py`.

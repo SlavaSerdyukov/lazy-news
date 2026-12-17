@@ -1,32 +1,35 @@
-# Реестр кандидатов M1
+# M1 source candidates
 
-Проверено 2026-12-17 UTC по указанным официальным страницам. Это оценка
-для планирования. Для каждого материала нужна повторная проверка владельца,
-исключений и конкретного канала доступа. RSS сам по себе прав не даёт.
-unknown означает отсутствие подтверждения, blocked — запрет в нашем процессе.
-Оба исключают импорт. Условные оценки ниже относятся к тексту, кроме графы фото.
+Reviewed on 2026-12-17 UTC using the official pages linked below. These
+assessments are for planning. Check ownership, exceptions and the specific
+access channel again for every item. An RSS feed alone grants no reuse rights.
+In this project, **unknown** means unconfirmed and **blocked** means prohibited
+by our process. Either status prevents import. Except for the photo column,
+the assessments below concern text.
 
-|ID и условия|Автодоступ|Хранение|Пересказ|Перевод|Фото|Атрибуция|
+| ID and terms | Automated access | Storage | Summaries | Translation | Photos | Attribution |
 |---|---|---|---|---|---|---|
-|[voa](https://www.voanews.com/p/5338.html)|unknown|только собственный PD|только собственный PD|только собственный PD|blocked|Voice of America и ссылка|
-|[guardian](https://open-platform.theguardian.com/access/)|blocked без ключа|unknown|unknown|unknown|blocked|unknown до договора|
-|[eso](https://www.eso.org/public/outreach/copyright/)|unknown|условно BY|условно BY|условно BY|blocked в M1|ESO в тексте + BY|
-|[ec](https://commission.europa.eu/legal-notice_en)|unknown|условно BY|условно BY|условно BY|blocked в M1|ЕС, указанный автор + BY|
+| [voa](https://www.voanews.com/p/5338.html) | unknown | VOA-only PD | VOA-only PD | VOA-only PD | blocked | Voice of America and link |
+| [guardian](https://open-platform.theguardian.com/access/) | blocked without key | unknown | unknown | unknown | blocked | unknown pending agreement |
+| [eso](https://www.eso.org/public/outreach/copyright/) | unknown | conditional BY | conditional BY | conditional BY | blocked in M1 | Mention ESO in text and follow BY |
+| [ec](https://commission.europa.eu/legal-notice_en) | unknown | conditional BY | conditional BY | conditional BY | blocked in M1 | Credit the EU and named author and follow BY |
 
-PD означает заявление VOA о public domain для исключительно собственного
-текста. Смешанные материалы, AP, Reuters и AFP исключены без отдельных прав.
-Guardian Developer ограничен некоммерческими целями. Для коммерческого
-продукта и использования модели нужны отдельные согласованные условия.
+**PD** refers to VOA's public domain statement for text produced exclusively
+by VOA. Exclude mixed content and material from AP, Reuters and AFP unless
+separate rights have been secured. Guardian Developer access is limited to
+noncommercial purposes. Commercial products and model use require separately
+agreed terms.
 
-BY означает [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-Сохранять авторство, уведомления и ссылку на оригинал и лицензию, обозначать
-сокращение и перевод. Начать ручную проверку с пресс-релизов ESO и собственных
-текстов ЕС на указанном сайте без иных пометок. У ESO для разрешённых
-изображений нужен полный неизменённый видимый кредит со ссылками.
-Для ЕС исключить логотипы, чужие работы и неопределённые права на изображение
-людей. Никаких фото в текущем импорте.
+**BY** refers to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Retain attribution, notices and links to the original and the license. Mark
+abridgments and translations. Start manual review with ESO press releases
+and EU-owned text on the listed Commission site where no exception applies.
+Permitted ESO images require full, visible, unaltered credits with active
+links. For EU content, exclude logos, third-party works and images with
+unclear rights concerning identifiable people. M1 accepts no photos.
 
-Выборка смещена к Европе и США, институциональным заявлениям и астрономии.
-Пресс-релиз подтверждает позицию автора. Для мирового выпуска нужны
-независимые региональные редакции, включая Африку, Азию и Латинскую Америку,
-проверка спорных утверждений и учёт долей регионов и владельцев.
+The shortlist favors Europe and the US, institutional statements and
+astronomy. A press release establishes the issuer's position. A world
+briefing needs independent regional outlets, including in Africa, Asia and
+Latin America, checks on disputed claims and monitoring of coverage by
+region and media owner.
