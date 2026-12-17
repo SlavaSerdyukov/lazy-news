@@ -1,5 +1,6 @@
 """Offline demo. No general file serving or remote data."""
 import argparse
+import re
 import sqlite3
 from functools import partial
 import json
@@ -77,7 +78,7 @@ HEADERS = [
     ("Cache-Control", "no-store"),
     ("X-DNS-Prefetch-Control", "off"),
     ("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
-     "style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"),
+     "style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'"),
 ]
 
 
@@ -96,6 +97,12 @@ def application(env, start_response, database=None, pilot=None):
         status = 405
     elif env.get("CONTENT_LENGTH") not in (None, "", "0"):
         status = 400
+    elif pilot is not None and re.fullmatch(r"/media/[0-9a-f]{64}", path):
+        try:
+            body = reader.edition(pilot, image=path[7:])
+            mime = "image/png"
+        except (ValueError, OSError, sqlite3.Error, OverflowError, RecursionError):
+            status = 404
     elif pilot is not None and path == "/api/pilot":
         try:
             body = json.dumps(reader.edition(pilot), allow_nan=False).encode()
@@ -113,7 +120,8 @@ def application(env, start_response, database=None, pilot=None):
         status = 404
     else:
         mime, body = pages[path]
-    headers = HEADERS + [("Content-Type", mime + "; charset=utf-8"),
+    content_type = mime if mime == "image/png" else mime + "; charset=utf-8"
+    headers = HEADERS + [("Content-Type", content_type),
                          ("Content-Length", str(len(body)))]
     if status == 405:
         headers.append(("Allow", "GET"))

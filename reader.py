@@ -3,6 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import intake
+import assets
 
 ROOT = Path(__file__).parent
 PAGES = {
@@ -12,9 +13,9 @@ PAGES = {
 }
 
 
-def edition(path: Path):
+def edition(path: Path, image=None):
     with intake.database(path, readonly=True) as db:
-        snapshot = intake.preview(db)
+        snapshot, ids = intake.preview(db, include_ids=True)
         day, = db.execute("SELECT date(at_utc) FROM edition WHERE id=?",
                           (snapshot["edition"],)).fetchone()
         rows = snapshot["records"]
@@ -23,10 +24,21 @@ def edition(path: Path):
             raise ValueError("no current edition")
         midnight = current.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
         expiry = min(midnight, *(intake.timestamp(r["reviewed"]) + timedelta(hours=24) for r in rows))
-        ttl = min(6000, int((expiry - current).total_seconds() * 1000))
-        if ttl <= 0:
-            raise ValueError("expired")
         cards = [dict(ru=r["ru"], en=r["en"], published=r["published"],
                       source=r["url"], license=r["license"], author=r["author"],
                       credit=r["credit"], assisted=r["ai"] != "none") for r in rows]
+        for rid, row, card in zip(ids, rows, cards, strict=True):
+            result = assets.attachment(db, rid, row, image)
+            if result:
+                info, png, end = result
+                if image == info["id"] and intake.now() < min(end, expiry):
+                    return png
+                lifetime = int((end - intake.now()).total_seconds() * 1000)
+                if lifetime > 0:
+                    card["image"] = dict(info, lifetime=lifetime)
+        if image is not None:
+            raise ValueError("image unavailable")
+        ttl = min(6000, int((expiry - intake.now()).total_seconds() * 1000))
+        if ttl <= 0:
+            raise ValueError("expired")
         return dict(date=day, synthetic=snapshot["synthetic"], cards=cards, ttl_ms=ttl)

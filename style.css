@@ -24,3 +24,6 @@ footer{text-align:center;padding:32px}
 .pilot figure{margin:0 0 14px}
 .pilot figure div{margin-bottom:6px}
 .pilot figcaption{color:#405455;font-size:13px;line-height:1.5}
+.pilot figure img{display:block;width:calc(100% + 36px);height:auto;margin:0 -18px 6px}
+.pilot figcaption b{display:block;white-space:pre-wrap}
+.pilot figcaption a{margin-right:14px}

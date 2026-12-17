@@ -7,6 +7,7 @@ let expiry
 let previous = ''
 let snapshot
 let deadline = 0
+let loadedAt = 0
 
 function node(tag, text) {
   const el = document.createElement(tag)
@@ -19,6 +20,35 @@ function link(label, url) {
   el.href = url
   el.rel = 'noreferrer noopener'
   return el
+}
+
+function attachImage(figure, item, fixture) {
+  const image = item.image
+  if (!image) return
+  const pattern = fixture ? /^https:\/\/fixture\.invalid\/images\/demo[0-9]{4}[a-z]\/$/
+    : /^https:\/\/www\.eso\.org\/public\/images\/eso[0-9]{4}[a-z]\/$/
+  if (typeof image.id !== 'string' || !/^[a-f0-9]{64}$/.test(image.id) ||
+      typeof image.page !== 'string' || !pattern.test(image.page) ||
+      !Number.isInteger(image.lifetime) || image.lifetime > 86400000 ||
+      ![image.creator, image.credit, image.alt_ru, image.alt_en].every(v => typeof v === 'string' && v.trim())) return
+
+  const fallback = Array.from(figure.children)
+  const photo = document.createElement('img')
+  photo.alt = ru ? image.alt_ru : image.alt_en
+  const caption = document.createElement('figcaption')
+  caption.append(node('b', image.credit))
+  if (image.creator !== image.credit) caption.append(node('small', image.creator))
+  const details = ru ? 'PNG · без обрезки · метаданные удалены' : 'PNG · uncropped · metadata removed'
+  caption.append(node('small', details), link(ru ? 'Изображение' : 'Image', image.page),
+    link(fixture ? (ru ? 'Тестовая лицензия' : 'Test license') : 'CC BY 4.0', item.license))
+  const until = loadedAt + image.lifetime
+  photo.onload = () => {
+    if (performance.now() < until && figure.isConnected) figure.replaceChildren(photo, caption)
+  }
+  photo.onerror = () => figure.replaceChildren(...fallback)
+  if (until <= performance.now()) return
+  if (image.lifetime <= 12000) setTimeout(() => figure.replaceChildren(...fallback), until - performance.now())
+  photo.src = '/media/' + image.id
 }
 
 function card(item, fixture) {
@@ -37,6 +67,7 @@ function card(item, fixture) {
   const figure = document.createElement('figure')
   figure.append(art, node('figcaption', ru ? 'Иллюстрация · не фото события'
     : 'Illustration · not a news photograph'))
+  attachImage(figure, item, fixture)
   const date = node('time', (ru ? 'Опубликовано ' : 'Published ') + item.published)
   date.dateTime = item.published
   const changes = ru ? 'Сокращено и переведено' : 'Abridged and translated'
@@ -59,7 +90,8 @@ function clearEdition() {
 }
 
 function render({date, synthetic, cards}) {
-  const key = JSON.stringify([ru, date, synthetic, cards])
+  const key = JSON.stringify([ru, date, synthetic, cards],
+    (k, v) => k === 'lifetime' && v > 12000 ? 'valid' : v)
   if (key !== previous) {
     const label = synthetic ? (ru ? 'Вымысел · ' : 'Fiction · ') : ''
     feed.replaceChildren(node('time', label + date), ...cards.map(c => card(c, synthetic)))
@@ -80,6 +112,7 @@ async function refresh() {
     const {date, synthetic, cards, ttl_ms: ttl} = data
     if (typeof synthetic !== 'boolean' || !Array.isArray(cards) || !cards.length || cards.length > 8 ||
         !Number.isInteger(ttl) || ttl < 1 || ttl > 6000 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error()
+    loadedAt = start
     deadline = start + ttl
     snapshot = data
     render(data)

@@ -43,6 +43,29 @@ def smoke(page, path):
     assert not page.locator("img").count()
     page.screenshot(path="mobile.png")
 
+    import assets
+    from test_assets import metadata, png
+    with intake.database(path) as db:
+        digest = assets.approve(db, 1, metadata(row), png())
+    page.get_by_text("Fictional Desk / Example Artist", exact=True).wait_for()
+    image = page.locator("figure img")
+    assert image.get_attribute("alt") == "Synthetic blue gradient"
+    assert image.get_attribute("src") == "/media/" + digest
+    assert image.evaluate("i => i.naturalWidth === 120 && i.naturalHeight === 60")
+    assert page.locator("figcaption a").first.get_attribute("href") == "https://fixture.invalid/images/demo0001a/"
+    assert page.locator("figcaption a").last.get_attribute("href") == row["license"]
+    page.get_by_text("RU", exact=True).tap()
+    page.get_by_text("Fictional Desk / Example Artist", exact=True).wait_for()
+    assert image.get_attribute("alt") == "Тестовый синий градиент"
+    page.get_by_text("без обрезки", exact=False).wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path="mobile.png")
+    with intake.database(path) as db:
+        assets.revoke(db, digest)
+    page.get_by_text("Иллюстрация · не фото события").wait_for()
+    assert not page.locator("img").count()
+    assert page.get_by_text(row["ru"]).is_visible()
+
     def unsafe(route):
         data = route.fetch().json()
         data["cards"][0]["source"] = "javascript:alert(1)"
