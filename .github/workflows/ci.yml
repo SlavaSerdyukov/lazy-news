@@ -16,7 +16,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: python3 -m unittest -v
+      - run: python3 -m venv .venv
+      - run: .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements.txt
+      - run: .venv/bin/python -m pip check
+      - run: .venv/bin/python -m unittest -v
 
 # Browser smoke stays local with Playwright and Chromium (see README.md).
 # Run python3 app.py and, in a second terminal, python3 mobile.py.

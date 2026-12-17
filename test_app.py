@@ -2,7 +2,8 @@ import unittest
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 from threading import Thread
-from app import EVENTS, Handler, ThreadingHTTPServer, edition
+from app import EVENTS, application, edition
+from wsgiref.simple_server import make_server
 
 
 class Tests(unittest.TestCase):
@@ -23,7 +24,7 @@ class Tests(unittest.TestCase):
                 edition('ru', rows)
 
     def test_http(self):
-        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        with make_server("127.0.0.1", 0, application) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             self.addCleanup(server.shutdown)
             base = f'http://127.0.0.1:{server.server_port}'
@@ -37,3 +38,7 @@ class Tests(unittest.TestCase):
             with self.assertRaises(HTTPError) as err:
                 urlopen(Request(base, headers={'Host': 'example.invalid'}))
             self.assertEqual(err.exception.code, 400)
+            for method in ("POST", "PUT", "DELETE", "PATCH"):
+                with self.assertRaises(HTTPError) as err:
+                    urlopen(Request(base + "/approve", method=method))
+                self.assertEqual(err.exception.code, 405)

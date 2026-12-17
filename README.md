@@ -1,4 +1,4 @@
-# Lazy News · M0
+# Lazy News · M2a service foundation
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -12,13 +12,23 @@ independent corroboration. CSS supplies the illustrations.
 
 ## Run locally
 
-Use Python 3.11 or later. The app uses only the standard library. From the
-repository root, run `python3 app.py` and open http://127.0.0.1:8080/ on the
+Use CPython 3.12 with SQLite 3.37+ on Linux. From the repository root run
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install --only-binary=:all: --require-hashes -r requirements.txt
+python3 -m pip check
+python3 app.py
+```
+
+Open http://127.0.0.1:8080/ on the
 same machine. Stop with Ctrl+C. The server strictly checks the Host header.
 Keep this demo local and never expose it to the network.
 
 - Run `python3 -m unittest -v` for standalone tests.
-- The optional browser smoke test requires Python Playwright and Chromium.
+- The optional browser smoke test requires Python Playwright and Chromium
+  in a separate browser test environment.
   With the server running, run `python3 mobile.py` in a second terminal.
   Set `CHROME` to an absolute browser executable path if needed. The screenshot
   stays local in `mobile.png`.
@@ -35,6 +45,63 @@ The app has no database, keys, URL fetcher, model or external requests.
 `feed.js` renders text through `textContent`, checks the source path against
 the ID and ignores stale responses. CSP restricts resources. Template
 validation can miss changes in meaning and duplicate events under other IDs.
+
+## M2a private editorial pilot
+
+Waitress serves the fixed WSGI read routes with four threads, a connection
+limit of 64, a 15-second idle timeout, 8 KiB header and 1 KiB request body
+limits. There is no access logger in the application. Never send secrets.
+CI verifies the pinned wheel hash and dependency consistency. These checks
+do not scan for vulnerabilities. The browser still receives only the built-in
+demo, even when an editorial database exists.
+
+SQLite suits one trusted operator on a single machine. Keep the database
+outside the checkout in an owner-only directory on local storage. Access
+to the database file grants editorial authority. There are no user accounts,
+HTTP writes or live publication paths. Use a separate OS account without
+database access for any future public service.
+
+Run this walkthrough in the activated environment using a fresh test database.
+The directory persists until you remove it.
+
+```sh
+umask 077
+db="$(mktemp -d)/pilot.sqlite3"
+python3 editorial.py "$db" init
+python3 editorial.py "$db" stage < sample.json
+python3 editorial.py "$db" approve liro 1
+python3 editorial.py "$db" preview
+python3 editorial.py "$db" correct liro 1
+python3 editorial.py "$db" approve liro 2
+python3 editorial.py "$db" withdraw liro 2
+python3 editorial.py "$db" preview
+```
+
+The first preview contains one synthetic pair. The last is empty. Use the
+revision IDs returned by stage and correct. Init installs schema version 1
+transactionally and rejects newer versions. Tests use temporary databases.
+Each article version stores its evidence text, source via event, publication
+and capture times and a hash of the normalized record. Source and edition
+entries are shared. Replaying a known capture returns its original revision
+ID without changing state. A later capture starts a fresh draft, even for
+unchanged facts. Unseen older captures fail. Writers serialize with BEGIN
+IMMEDIATE. Review checks the latest revision ID and records both languages
+in a single decision. New drafts hide earlier approvals. Withdrawal never
+falls back to an earlier approval. History records decisions with UTC times.
+
+This pilot accepts only M1 fixtures. Approval checks the synthetic evidence
+and fixed translations together. The correction example offers one alternate
+English wording for liro. There is no free-text editor or independent factual
+verification. SQLite history is mutable by anyone with file access.
+
+### M2b work remaining for issue #5
+
+Define general typed article and response schemas, independently reviewed
+evidence, source rights revocation, editor identity and authorization,
+arbitrary corrections, cross-source deduplication, edition selection and
+atomic live feed publication. Add backup and recovery tests, dependency
+advisory scanning and production request/logging controls. Keep ingestion,
+models and external exposure disabled pending separate approval.
 
 ## Roadmap and release blockers
 
@@ -55,8 +122,7 @@ validation can miss changes in meaning and duplicate events under other IDs.
    labeled examples. Include prompt injection cases.
 3. **M3 — Closed pilot.** Approve quality criteria and designate an editor.
    Require independent rights and security reviews, XSS and SSRF tests,
-   dependency checks and secret scanning. Before network exposure, replace
-   `http.server` and configure TLS, rate limits, key management, minimal
+   dependency checks and secret scanning. Before network exposure, configure TLS, rate limits, key management, minimal
    logging, monitoring, edition withdrawal and rollback. Test physical
    phones and obtain separate owner approval.
 

@@ -3,3 +3,4 @@ mobile.png
 .env*
 .venv/
 .browser/
+*.sqlite3*
