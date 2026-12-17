@@ -89,3 +89,56 @@ class Tests(unittest.TestCase):
             with self.assertRaises(HTTPError) as err:
                 urlopen(url, timeout=5)
             self.assertEqual(err.exception.code, 503)
+
+    def test_historical_v1_selection(self):
+        import json
+        import os
+        import tempfile
+        from pathlib import Path
+        from editorial import connect, migrate, transaction, change_rights, select, decide
+
+        def snapshot(db):
+            return {table: db.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
+                    for table in ("article", "revision", "history")}
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "legacy.sqlite3"
+            legacy = connect(path, create=True)
+            try:
+                legacy.executescript(Path(__file__).with_name("fixture_v1.sql").read_text())
+                self.assertEqual(legacy.execute("PRAGMA user_version").fetchone(), (1,))
+                before = snapshot(legacy)
+            finally:
+                legacy.close()
+
+            migrate(path)
+            with transaction(path, readonly=True) as db:
+                self.assertEqual(snapshot(db), before)
+                self.assertEqual(db.execute("SELECT uid,action FROM audit").fetchall(),
+                                 [(os.getuid(), "migrate")])
+
+            url = self.start_http(path) + "/api/selected"
+
+            def unavailable():
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(url, timeout=5)
+                self.assertEqual(error.exception.code, 503)
+
+            unavailable()
+            with self.assertRaises(ValueError):
+                select(path, [2], 0)
+            change_rights(path, "grant")
+            unavailable()
+            # Liro's original approval was superseded and its correction withdrawn.
+            for revision in (1, 3):
+                with self.assertRaises(ValueError):
+                    select(path, [revision], 0)
+                with self.assertRaises(ValueError):
+                    decide(path, "liro", revision, "approve")
+            unavailable()
+            select(path, [2], 0)
+            with urlopen(url, timeout=5) as response:
+                event, = json.load(response)["events"]
+                self.assertEqual((event["event"], event["revision"]), ("tavi", 2))
+            with transaction(path, readonly=True) as db:
+                self.assertEqual(snapshot(db), before)

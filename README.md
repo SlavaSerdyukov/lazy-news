@@ -41,7 +41,9 @@ GET routes. `/api/day?lang=ru` and `/api/day?lang=en` return JSON with
 `summary` and `source`. Both languages share the ID, quantity and time.
 `/source/{id}` returns plain text. Other paths return 404.
 
-The app has no database, keys, URL fetcher, model or external requests.
+The default demo runs without a database. With `--synthetic-db`, the private
+loopback API reads the selected synthetic edition from SQLite in read-only
+mode. Neither mode uses keys, fetches URLs, calls models or sends external requests.
 `feed.js` renders text through `textContent`, checks the source path against
 the ID and ignores stale responses. CSP restricts resources. Template
 validation can miss changes in meaning and duplicate events under other IDs.
