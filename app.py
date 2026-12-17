@@ -1,4 +1,7 @@
 """Offline demo. No general file serving or remote data."""
+import argparse
+import sqlite3
+from functools import partial
 import json
 import re
 from http import HTTPStatus
@@ -77,7 +80,7 @@ HEADERS = [
 ]
 
 
-def application(env, start_response):
+def application(env, start_response, database=None):
     path = env["PATH_INFO"]
     if env["QUERY_STRING"]:
         path += "?" + env["QUERY_STRING"]
@@ -88,6 +91,13 @@ def application(env, start_response):
         status = 405
     elif env.get("CONTENT_LENGTH") not in (None, "", "0"):
         status = 400
+    elif path == "/api/selected" and database is not None:
+        from editorial import selected
+        try:
+            body = json.dumps(selected(database), allow_nan=False).encode()
+            mime = "application/json"
+        except (ValueError, OSError, sqlite3.Error, OverflowError, RecursionError):
+            status = 503
     elif path not in PAGES:
         status = 404
     else:
@@ -100,13 +110,15 @@ def application(env, start_response):
     return [body]
 
 
-def server(port: int = 8080):
+def server(port: int = 8080, database: Path | None = None):
     return create_server(
-        application, host="127.0.0.1", port=port, threads=4,
+        partial(application, database=database), host="127.0.0.1", port=port, threads=4,
         connection_limit=64, channel_timeout=15, max_request_header_size=8192,
         max_request_body_size=1024, expose_tracebacks=False,
     )
 
 
 if __name__ == "__main__":
-    server().run()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--synthetic-db", type=Path)
+    server(database=parser.parse_args().synthetic_db).run()
