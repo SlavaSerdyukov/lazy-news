@@ -177,11 +177,13 @@ def select(db, expected, ids):
                       (json.dumps(ids), os.getuid())).lastrowid
 
 
-def preview(db):
+def preview(db, *, include_ids=False):
     row = db.execute("SELECT id,revisions FROM edition ORDER BY id DESC LIMIT 1").fetchone()
     if not row:
         raise ValueError("no edition")
-    return dict(edition=row[0], **assemble(db, json.loads(row[1])))
+    ids = json.loads(row[1])
+    snapshot = dict(edition=row[0], **assemble(db, ids))
+    return (snapshot, ids) if include_ids else snapshot
 
 
 def main():

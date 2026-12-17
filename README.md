@@ -1,4 +1,4 @@
-# Lazy News · M3b private reader
+# Lazy News · M3c private reader
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -253,14 +253,67 @@ Run `python3 mobile_pilot.py` in an environment with the pinned server
 dependency, Python Playwright and Chromium. It starts an ephemeral loopback
 server with a temporary fixture database and writes a local screenshot.
 
-### Image boundary
+### Optional local images
 
-The reader always renders a labeled local CSS illustration. A future asset
-record would need a local immutable asset ID and digest, creator, original
-URL, rights holder, credit line, license URL, modification limits, exception
-and identifiable-person checks, alt text in both languages, review and
-expiry dates and a separate revocable display decision. Missing or revoked
-approval must retain the illustration. No image intake or uploads exist.
+The default is a labeled CSS illustration. A text review confers no image
+rights. Only attach an authorized local file to an approved revision.
+Independently check the exact image page, creator, full unchanged credit,
+license, association, private display, lossless recompression and text
+metadata removal. Reject any exception, identifiable person, logo,
+endorsement, AI modification, required extra credit link or uncertainty.
+Never strip required rights information. Keep the fallback if unsure.
+
+Use the one-line JSON fields in `test_assets.metadata`. Supply the original
+file's lowercase SHA-256, exact article URL and matching provider policy and
+license URLs. Only canonical ESO image pages matching
+`https://www.eso.org/public/images/esoNNNNa/` (four digits and one lowercase
+letter) and separate fictional pages are supported. The image ID must
+equal the approved article ID plus one lowercase letter. Verify the actual
+association on the image page even when these IDs match. Follow the
+[ESO conditions](https://www.eso.org/public/outreach/copyright/). Provide
+both alt texts. Use UTC seconds ending in Z. Review must follow or coincide
+with article review and expire within 24 hours. The application checks the
+declaration and file digest. It cannot verify ownership, credit accuracy,
+depicted people or legal eligibility.
+
+After selecting the fictional revision in the rehearsal below and before
+withdrawal, run this local exercise in the activated environment.
+
+```sh
+python3 - "$dir/record.json" <<'PY' > "$dir/asset.bin"
+import json, sys
+from test_assets import metadata, png
+with open(sys.argv[1]) as record:
+    sys.stdout.buffer.write(metadata(json.load(record)) + b"\n" + png())
+PY
+digest=$(python3 assets.py "$db" approve 1 < "$dir/asset.bin")
+python3 assets.py "$db" revoke "$digest"
+```
+
+Pause before revoking to inspect the reader. The test approval expires five
+minutes after the fixture review. The approver supplies one JSON line up to
+4096 bytes including newline, then PNG. There is no image file path, network
+intake or upload route. The transaction installs the optional asset table
+on first approval. One immutable sanitized digest per revision, no duplicate
+bytes or replacements. A replacement requires a new text revision.
+Revocation keeps the audit and local bytes, blocks display and cannot
+erase copies already delivered.
+
+The standard library profile accepts only noninterlaced 8-bit RGB PNGs up
+to 2 MiB, 2048 per side, one million pixels and 128 chunks. It checks CRCs,
+inflates within the exact scanline budget, validates row filters, strips
+optional pre-image tEXt and rebuilds the stream without cropping. All other
+ancillary chunks, animation, SVG and JPEG are rejected. No new package is
+required. Keep Python and system zlib security patches current. Check runtime
+versions and upstream [zlib releases](https://github.com/madler/zlib/releases)
+and review pinned package advisories before release. Wheel hash validation
+and pip check alone cannot identify vulnerabilities.
+
+Only pilot GET requests to `/media/<sha256>` can retrieve selected images.
+Each request rechecks the current edition, association, expiry and integrity.
+A failed load keeps the illustration. Displayed images share the reader's
+revalidation limits. A file owner can modify the database and recompute
+hashes. This is a private, trusted-operator workflow.
 
 ## M3a manual intake • private only
 

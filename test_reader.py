@@ -90,3 +90,29 @@ class ReaderTests(unittest.TestCase):
             db.execute("UPDATE record SET url=?,payload=?,digest=?",
                        (row["url"], json.dumps(row), intake.fingerprint(row)))
         self.denied()
+
+    def test_image_access(self):
+        from test_assets import metadata, png
+        import assets
+        row = fixture(self.path)
+        with intake.database(self.path) as db:
+            digest = assets.approve(db, 1, metadata(row), png())
+        url = "/media/" + digest
+        for path in (url + "?url=x", "/media/../app.py", "/media/" + "0"*64):
+            self.denied(404, path)
+        with urlopen(self.base + url, timeout=5) as response:
+            self.assertEqual(response.headers["Content-Type"], "image/png")
+            self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.read(), png())
+        with intake.database(self.path) as db:
+            other = dict(row, item="demo0002", url="https://fixture.invalid/releases/demo0002/")
+            rid = intake.stage(db, json.dumps(other).encode())
+            intake.decide(db, rid, "approve")
+            intake.select(db, 1, [rid])
+        self.denied(404, url)
+        with intake.database(self.path) as db:
+            intake.select(db, 2, [1])
+            assets.revoke(db, digest)
+        self.denied(404, url)
+        self.assertNotIn("image", reader.edition(self.path)["cards"][0])
