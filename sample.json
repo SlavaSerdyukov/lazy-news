@@ -1,0 +1,12 @@
+[
+  {
+    "source": "fixture",
+    "id": "liro",
+    "url": "https://demo.invalid/rail",
+    "credit": "Lazy News Demo",
+    "license": "synthetic-only",
+    "published": "2032-05-17T16:30:00Z",
+    "captured": "2032-05-17T17:00:00Z",
+    "fact": "Вымысел. На острове Лиро открыли ветку трамвая с 12 остановками."
+  }
+]
