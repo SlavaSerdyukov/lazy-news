@@ -21,3 +21,6 @@ footer{text-align:center;padding:32px}
 .pilot time{display:block;color:#516261;font-size:14px;margin-top:10px}
 .pilot h1{margin-bottom:6px}
 .pilot article div{height:120px}
+.pilot figure{margin:0 0 14px}
+.pilot figure div{margin-bottom:6px}
+.pilot figcaption{color:#405455;font-size:13px;line-height:1.5}

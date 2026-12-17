@@ -25,9 +25,13 @@ def smoke(page, path):
     assert page.locator("article").count() == 0
     row = fixture(path)
     page.get_by_text(row["ru"]).wait_for()
+    assert page.locator("figcaption").is_visible()
+    assert page.locator("figcaption").inner_text() == "Иллюстрация · не фото события"
     page.get_by_text("С помощью ИИ", exact=False).wait_for()
     page.get_by_text("EN", exact=True).tap()
     page.get_by_text(row["en"]).wait_for()
+    assert page.locator("figcaption").is_visible()
+    assert page.locator("figcaption").inner_text() == "Illustration · not a news photograph"
     page.get_by_text("Fiction ·", exact=False).wait_for()
     page.get_by_text("Limited sources", exact=False).wait_for()
     page.get_by_text("Abridged and translated · AI-assisted").wait_for()

@@ -33,8 +33,10 @@ function card(item, fixture) {
   const article = document.createElement('article')
   const art = node('div', '')
   art.className = 'sky'
-  art.setAttribute('role', 'img')
-  art.setAttribute('aria-label', ru ? 'Условная иллюстрация' : 'Illustrative graphic')
+  art.setAttribute('aria-hidden', 'true')
+  const figure = document.createElement('figure')
+  figure.append(art, node('figcaption', ru ? 'Иллюстрация · не фото события'
+    : 'Illustration · not a news photograph'))
   const date = node('time', (ru ? 'Опубликовано ' : 'Published ') + item.published)
   date.dateTime = item.published
   const changes = ru ? 'Сокращено и переведено' : 'Abridged and translated'
@@ -43,7 +45,7 @@ function card(item, fixture) {
   const links = document.createElement('nav')
   links.append(link(ru ? 'Источник' : 'Source', item.source),
     link(fixture ? (ru ? 'Тестовая лицензия' : 'Test license') : 'CC BY 4.0', license))
-  article.append(art, node('strong', by), date, node('p', ru ? item.ru : item.en),
+  article.append(figure, node('strong', by), date, node('p', ru ? item.ru : item.en),
     node('small', changes + (item.assisted ? ai : '')), links)
   return article
 }
