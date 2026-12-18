@@ -31,6 +31,9 @@ def edition(path: Path, image=None):
             card.update(verified=row["reviewed"][:10], status=row.get("status", "reported"),
                         updated=bool(db.execute("SELECT 1 FROM record WHERE url=? AND id<?",
                                                 (row["url"], rid)).fetchone()))
+            if "fact" in row:
+                card["metric"] = row["fact"]["metric"]
+                card["period"] = row["fact"]["period"]
             result = assets.attachment(db, rid, row, image)
             if result:
                 info, png, end = result

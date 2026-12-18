@@ -60,8 +60,15 @@ function card(item, fixture) {
   let license = fixture ? 'https://fixture.invalid/license' : 'https://creativecommons.org/licenses/by/4.0/'
   const fed = /^https:\/\/www\.federalreserve\.gov\/newsevents\/pressreleases\/monetary[0-9]{8}a\.htm$/
   const bls = /^https:\/\/www\.bls\.gov\/news\.release\/archives\/empsit_[0-9]{8}\.htm$/
+  const canada = /^https:\/\/www150\.statcan\.gc\.ca\/n1\/daily-quotidien\/([0-9]{6})\/dq\1[a-z]-eng\.htm$/
+  const uk = /^https:\/\/www\.gov\.uk\/government\/statistics\/((?:energy-trends-and-prices-statistical-release-[0-9]{1,2}-[a-z]+|housing-supply-indicators-of-new-supply-england-[a-z]+-to-[a-z]+)-[0-9]{4})\/\1$/
+  const daily = !fixture && (canada.test(item.source) || uk.test(item.source))
   const facts = !fixture && (fed.test(item.source) || bls.test(item.source))
-  if (facts) {
+  if (daily) {
+    source = canada.test(item.source) ? canada : uk
+    license = source === canada ? 'https://www.statcan.gc.ca/en/terms-conditions/open-licence'
+      : 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'
+  } else if (facts) {
     source = fed.test(item.source) ? fed : bls
     license = source === fed ? 'https://www.federalreserve.gov/disclaimer.htm'
       : 'https://www.bls.gov/opub/copyright-information.htm'
@@ -78,22 +85,33 @@ function card(item, fixture) {
   const figure = document.createElement('figure')
   figure.append(art, node('figcaption', ru ? 'Иллюстрация · не фото события'
     : 'Illustration · not a news photograph'))
-  if (!facts) attachImage(figure, item, fixture)
+  if (!facts && !daily) attachImage(figure, item, fixture)
   const date = node('time', (ru ? 'Опубликовано ' : 'Published ') + item.published)
   date.dateTime = item.published
-  const changes = ru ? 'Сокращено и переведено' : 'Abridged and translated'
+  const changes = item.metric ? (ru ? 'Редакционная сводка по данным источника' : 'Original summary of source data') : ru ? 'Сокращено и переведено' : 'Abridged and translated'
   const ai = ru ? ' · С помощью ИИ' : ' · AI-assisted'
   const by = item.author === item.credit ? item.credit : item.credit + ' · ' + item.author
   const links = document.createElement('nav')
-  links.append(link(ru ? 'Источник' : 'Source', item.source),
-    link(fixture ? (ru ? 'Тестовая лицензия' : 'Test license') : facts ? (ru ? 'Условия' : 'Terms') : 'CC BY 4.0', license))
+  let terms = 'CC BY 4.0'
+  if (fixture) terms = ru ? 'Тестовая лицензия' : 'Test license'
+  if (facts) terms = ru ? 'Условия' : 'Terms'
+  if (daily) terms = source === canada ? 'Statistics Canada Open Licence' : 'OGL v3.0'
+  links.append(link(ru ? 'Источник' : 'Source', item.source), link(terms, license))
   const status = item.status === 'estimate' ? (ru ? 'Оценка' : 'Estimate')
     : item.status === 'preliminary' ? (ru ? 'Предварительно' : 'Preliminary')
       : (ru ? 'По данным источника' : 'Source report')
   const update = item.updated ? (ru ? ' · Обновлено' : ' · Updated') : ''
-  const checked = node('small', (ru ? 'Проверено ' : 'Verified ') + item.verified + ' · ' + status + update)
+  const checked = node('small', (ru ? 'Источник проверен ' : 'Source checked ') + item.verified + ' · ' + status + update)
   article.append(figure, node('strong', by), date, checked, node('p', ru ? item.ru : item.en),
     node('small', changes + (item.assisted ? ai : '')), links)
+  if (!daily && !fixture) article.prepend(node('strong', ru ? 'Контекст · не новость дня' : 'Context · not daily news'))
+  if (daily && source === canada) {
+    const title = item.metric === 'prices' ? 'Industrial product and raw materials price indexes'
+      : "Canada’s international transactions in securities"
+    article.append(node('small', 'Adapted from Statistics Canada, ' + title + ', ' + item.period +
+      '. This does not constitute an endorsement by Statistics Canada of this product.'))
+  }
+  if (daily && source === uk) article.append(node('small', 'Contains public sector information licensed under the Open Government Licence v3.0.'))
   return article
 }
 
