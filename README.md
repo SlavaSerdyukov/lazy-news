@@ -1,4 +1,4 @@
-# Lazy News · M3c private reader
+# Lazy News · M3d private reader
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -26,7 +26,12 @@ Open http://127.0.0.1:8080/ on the
 same machine. Stop with Ctrl+C. The server strictly checks the Host header.
 Keep this demo local and never expose it to the network.
 
-- Run `python3 -m unittest -v` for standalone tests.
+- Full tests, the pilot browser smoke and offline JPEG approval also need
+  Linux x86-64, libseccomp.so.2 and the pinned CPython 3.12 wheels.
+  In the activated test or editor environment run
+  `python3 -m pip install --only-binary=:all: --require-hashes -r requirements-jpeg.txt`,
+  then `python3 -m pip check` and `python3 -m unittest -v`.
+  The reader itself needs only requirements.txt.
 - The optional browser smoke test requires Python Playwright and Chromium
   in a separate browser test environment.
   With the server running, run `python3 mobile.py` in a second terminal.
@@ -292,7 +297,7 @@ python3 assets.py "$db" revoke "$digest"
 
 Pause before revoking to inspect the reader. The test approval expires five
 minutes after the fixture review. The approver supplies one JSON line up to
-4096 bytes including newline, then PNG. There is no image file path, network
+4096 bytes including newline, then original PNG or JPEG bytes. There is no image file path, network
 intake or upload route. The transaction installs the optional asset table
 on first approval. One immutable sanitized digest per revision, no duplicate
 bytes or replacements. A replacement requires a new text revision.
@@ -303,11 +308,45 @@ The standard library profile accepts only noninterlaced 8-bit RGB PNGs up
 to 2 MiB, 2048 per side, one million pixels and 128 chunks. It checks CRCs,
 inflates within the exact scanline budget, validates row filters, strips
 optional pre-image tEXt and rebuilds the stream without cropping. All other
-ancillary chunks, animation, SVG and JPEG are rejected. No new package is
-required. Keep Python and system zlib security patches current. Check runtime
+ancillary chunks, animation and SVG are rejected. Keep Python and system zlib security patches current. Check runtime
 versions and upstream [zlib releases](https://github.com/madler/zlib/releases)
 and review pinned package advisories before release. Wheel hash validation
 and pip check alone cannot identify vulnerabilities.
+
+### Offline JPEG approval
+
+Use the same stdin protocol and original digest as above. PNG approval never
+authorizes JPEG conversion. Independently verify sRGB appearance, permission
+to discard all embedded metadata and convert to PNG, then set `rights` to
+`verified-private-display-jpeg-to-png-strip-metadata`. Only with separate
+resize permission use `verified-private-display-jpeg-to-png-strip-metadata-half-size`
+for half width and height (even dimensions required). No automatic scaling,
+cropping, rotation, color profile application or AI edits. Compare the local
+result with the original before selection. The caption discloses processing.
+The database retains the original digest in the review and the sanitized PNG
+under its own SHA-256. Only the latter is served.
+
+Accept a single baseline 8-bit YCbCr scan up to 2 MiB, 2048 per side and
+four million pixels. Require absent EXIF orientation or IFD0 orientation 1.
+Reject progressive, restart, multi-picture and truncated streams. Ignore
+XMP and ICC data. The isolated interpreter loads trusted packages, then
+applies a Linux syscall allowlist before reading input, denying file opens,
+network and process creation. Limits are 256 MiB address space, three CPU
+seconds, five seconds wall time and 3,000,008 output bytes. The parent
+checks RGB dimensions and length and applies the existing PNG limits.
+Run as an unprivileged user. Isolation reduces native decoder risk but
+shares the host kernel. Missing sandbox support rejects conversion.
+
+Checked PyPI wheel hashes and published advisories on 2026-12-17 for
+[simplejpeg 1.10.1](https://pypi.org/project/simplejpeg/1.10.1/) (strict
+decode errors) and its [NumPy dependency](https://pypi.org/project/numpy/2.5.5/).
+Recheck [simplejpeg](https://github.com/jfolz/simplejpeg/security/advisories),
+[NumPy](https://github.com/numpy/numpy/security/advisories) and
+[libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo/security/advisories)
+before updating. The pinned CPython 3.12 Linux x86-64 simplejpeg extension
+embeds the string `libjpeg-turbo version 3.2.1 (build 20261120)` (inspect
+`strings` output on `simplejpeg/_jpeg*.so`). This identifies the reported
+build without independently attesting its source. Published advisories may omit bundled native issues.
 
 Only pilot GET requests to `/media/<sha256>` can retrieve selected images.
 Each request rechecks the current edition, association, expiry and integrity.

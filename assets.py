@@ -1,4 +1,4 @@
-"""Optional local PNG attachments for approved intake revisions."""
+"""Optional local raster attachments for approved intake revisions."""
 import argparse
 import hashlib
 import json
@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import struct
+import subprocess
 import sys
 import zlib
 from datetime import timedelta
@@ -66,6 +67,37 @@ def sanitize(raw):
     return clean
 
 
+PNG_RIGHTS = "verified-private-display-lossless-recompression-strip-text"
+JPEG_RIGHTS = {
+    "verified-private-display-jpeg-to-png-strip-metadata": "full",
+    "verified-private-display-jpeg-to-png-strip-metadata-half-size": "half",
+}
+
+
+def convert(raw, scale):
+    if len(raw) > LIMIT or scale not in ("full", "half"):
+        raise ValueError("JPEG input")
+    worker = Path(__file__).resolve().with_name("jpeg_worker.py")
+    with os.fdopen(os.memfd_create("jpeg-rgb"), "w+b") as output:
+        try:
+            subprocess.run([sys.executable, "-I", "-B", str(worker), scale], input=raw,
+                           stdout=output, stderr=subprocess.DEVNULL, cwd="/", close_fds=True,
+                           env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+                           timeout=5, check=True)
+        except subprocess.SubprocessError:
+            raise ValueError("JPEG rejected") from None
+        output.seek(0)
+        header, rgb = output.read(8), output.read(3_000_001)
+    if len(header) != 8:
+        raise ValueError("short output")
+    w, h = struct.unpack(">II", header)
+    if not (0 < w <= 2048 and 0 < h <= 2048 and w*h <= 1_000_000 and len(rgb) == 3*w*h):
+        raise ValueError("RGB bounds")
+    rows = b"".join(b"\0" + rgb[i:i+3*w] for i in range(0, len(rgb), 3*w))
+    return sanitize(MAGIC + chunk(b"IHDR", header + bytes([8, 2, 0, 0, 0]))
+                    + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
 FIELDS = set("original_sha256 article page creator credit policy license reviewed expires alt_ru alt_en "
              "rights people exceptions endorsement credit_links".split())
 
@@ -85,7 +117,7 @@ def review(raw, row):
     if (not re.fullmatch("[a-f0-9]{64}", m["original_sha256"])
             or not match or match[1] != row["item"] or m["article"] != row["url"]
             or m["license"] != row["license"] or m["policy"] != row["policy"]
-            or m["rights"] != "verified-private-display-lossless-recompression-strip-text"
+            or m["rights"] not in (PNG_RIGHTS, *JPEG_RIGHTS)
             or any(m[k] != "none" for k in ("people", "exceptions", "endorsement", "credit_links"))
             or not intake.timestamp(row["reviewed"]) <= start <= intake.now() < end <= start + timedelta(hours=24)):
         raise ValueError("asset not cleared")
@@ -109,7 +141,10 @@ def approve(db, rid, metadata, raw):
     m = review(metadata, row)
     if len(raw) > LIMIT or hashlib.sha256(raw).hexdigest() != m["original_sha256"]:
         raise ValueError("unreviewed file")
-    png = sanitize(raw)
+    scale = JPEG_RIGHTS.get(m["rights"])
+    png = convert(raw, scale) if scale else sanitize(raw)
+    review(metadata, row)
+    intake.check(db, rid, "approve")
     digest = hashlib.sha256(png).hexdigest()
     db.execute(SCHEMA)
     db.execute("INSERT INTO asset(id,revision,metadata,png,binding,reviewer) VALUES(?,?,?,?,?,?)",
@@ -141,6 +176,8 @@ def attachment(db, rid, row, requested=None):
         if digest == requested and sanitize(png) != png:
             return None
         public = {k: m[k] for k in ("creator", "credit", "page", "alt_ru", "alt_en")}
+        if m["rights"] in JPEG_RIGHTS:
+            public["jpeg"] = JPEG_RIGHTS[m["rights"]]
         return dict(public, id=digest), png, intake.timestamp(m["expires"])
     except (ValueError, sqlite3.Error, RecursionError, struct.error, zlib.error):
         return None

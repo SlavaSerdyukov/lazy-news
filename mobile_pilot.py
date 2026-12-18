@@ -44,10 +44,12 @@ def smoke(page, path):
     page.screenshot(path="mobile.png")
 
     import assets
-    from test_assets import metadata, png
+    from test_jpeg import jpeg, declaration
+    raw = jpeg(240, 120)
     with intake.database(path) as db:
-        digest = assets.approve(db, 1, metadata(row), png())
+        digest = assets.approve(db, 1, declaration(row, raw), raw)
     page.get_by_text("Fictional Desk / Example Artist", exact=True).wait_for()
+    page.get_by_text("JPEG → PNG · half size", exact=False).wait_for()
     image = page.locator("figure img")
     assert image.get_attribute("alt") == "Synthetic blue gradient"
     assert image.get_attribute("src") == "/media/" + digest
@@ -57,7 +59,7 @@ def smoke(page, path):
     page.get_by_text("RU", exact=True).tap()
     page.get_by_text("Fictional Desk / Example Artist", exact=True).wait_for()
     assert image.get_attribute("alt") == "Тестовый синий градиент"
-    page.get_by_text("без обрезки", exact=False).wait_for()
+    page.get_by_text("JPEG → PNG · уменьшено вдвое · без обрезки", exact=False).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path="mobile.png")
     def mismatched_image(route):
