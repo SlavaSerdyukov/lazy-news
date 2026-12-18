@@ -77,6 +77,8 @@ JPEG_RIGHTS = {
 def convert(raw, scale):
     if len(raw) > LIMIT or scale not in ("full", "half"):
         raise ValueError("JPEG input")
+    import prerequisites
+    prerequisites.jpeg()
     worker = Path(__file__).resolve().with_name("jpeg_worker.py")
     with os.fdopen(os.memfd_create("jpeg-rgb"), "w+b") as output:
         try:

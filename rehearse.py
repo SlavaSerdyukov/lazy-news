@@ -4,6 +4,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+if __name__ == "__main__":
+    import prerequisites
+    prerequisites.reader()
+
 from test_reader import fixture
 
 

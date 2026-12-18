@@ -95,6 +95,40 @@ class Quality(unittest.TestCase):
             with self.assertRaises(ValueError):
                 intake.validate(encode(row))
 
+    def test_support_must_exist_at_capture_even_for_signed_history(self, clock):
+        import operations
+        import reader
+
+        row = candidate()
+        first = CLOCK.date() - timedelta(days=1)
+        url, issuer, terms = facts.origin("prices", first, "2030-12", "a")
+        yesterday = first.isoformat() + "T23:00:00Z"
+        row.update(provider="prices", item="a", url=url, credit=issuer, author=issuer,
+                   license=terms, policy=terms, captured=yesterday, reviewed=yesterday)
+        row["fact"]["support"] = [dict(
+            published=CLOCK.date().isoformat(), item="b", issuer=issuer, locator="Table 2",
+            url=facts.origin("prices", CLOCK.date(), "2030-12", "b")[0],
+            metric="prices", period="2030-12", value="1.2", status="estimate")]
+        for reviewed in (yesterday, CLOCK.strftime("%Y-%m-%dT%H:%M:%SZ")):
+            with self.assertRaisesRegex(ValueError, "conflicting evidence"):
+                intake.validate(encode(dict(row, reviewed=reviewed)))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "history.db"
+            # Reproduce the previous cutoff only while constructing historical state.
+            with patch("facts.timestamp", return_value=CLOCK):
+                with intake.database(path, init=True) as db:
+                    intake.decide(db, intake.stage(db, encode(row)), "approve")
+                    intake.select(db, 0, [1])
+                    db.execute("UPDATE edition SET at_utc=?", (CLOCK.isoformat(),))
+                    token = operations.candidate(db, *intake.preview(db, include_ids=True))
+                operations.signoff(path, token)
+                reader.edition(path, mode="pilot")
+            with self.assertRaisesRegex(ValueError, "conflicting evidence"):
+                reader.edition(path, mode="pilot")
+            row.update(captured="2031-01-02T10:00:00Z", reviewed="2031-01-02T11:00:00Z")
+            with intake.database(path) as db:
+                self.assertEqual(intake.stage(db, encode(row)), 2)
+
     def test_conflict_and_correction(self, clock):
         with tempfile.TemporaryDirectory() as folder, intake.database(Path(folder)/"db", init=True) as db:
             for row in (candidate(), candidate(item="demo0002"), candidate(value="3", item="demo0003")):

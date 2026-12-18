@@ -6,9 +6,14 @@ import sqlite3
 from functools import partial
 import json
 from http import HTTPStatus
-from waitress import create_server
 from pathlib import Path
 from typing import Literal, TypedDict
+
+if __name__ == "__main__":
+    import prerequisites
+    prerequisites.reader()
+
+from waitress import create_server
 
 DAY = "2032-05-17"
 # ID, UTC, shared quantity, Russian and English templates

@@ -8,3 +8,4 @@ mobile.png
 *.restore
 *.db
 *.db-*
+.reader/

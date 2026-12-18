@@ -13,6 +13,12 @@ All three events dated May 17, 2032 are fictional. Local source records use
 the same templates as the cards. They exercise navigation and provide no
 independent corroboration. CSS supplies the illustrations.
 
+## Portable fictional reader
+
+Run `sh reader.sh setup` once, then `sh reader.sh`. Use `sh reader.sh test`
+for the Waitress-only suite. See [platform limits and review](PILOT.md).
+The full Linux ingest environment is separate.
+
 ## Run locally
 
 Use CPython 3.12 with SQLite 3.38+ with JSON on Linux. From the repository root run
@@ -257,7 +263,8 @@ per response and ends earlier at review expiry or UTC midnight. Revocation
 is observed on the next check. Browser suspension and timer throttling can
 delay updates. Already delivered data cannot be recalled.
 
-Run `python3 mobile_pilot.py` in an environment with the pinned server
+Run `python3 mobile_pilot.py` for PNG or set `TEST_JPEG=1` for native JPEG
+in an environment with the pinned server
 dependency, Python Playwright and Chromium. It starts an ephemeral loopback
 server with a temporary fixture database and writes a local screenshot.
 
@@ -521,6 +528,8 @@ A wrong value entered consistently can pass. Locators are inert private data.
 
 Use an empty support list or one additional same-issuer release as shown
 in test_support. It must match the claim exactly and use a separate link.
+It must be published by the capture date. If evidence arrives later,
+capture and review a new revision. Signed selections are rechecked too.
 A link already tracked as a primary record blocks selection as support.
 Support is reviewed under the same terms and timestamp and stays private.
 It cannot establish independence. Defer any story needing independent

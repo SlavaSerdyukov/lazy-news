@@ -1,10 +1,33 @@
 # Closed pilot runbook
 
-Use a trusted single-user Linux x86-64 machine. Keep the browser and
+Use a trusted single-user machine. Keep the browser and
 Waitress on that machine. No keys, accounts or network hosting are required.
 Every local process can potentially reach loopback. Never forward the port.
 
-## Build and rehearse
+## Portable reader on macOS or Linux
+
+From the checkout use a clean dedicated environment. Use Python 3.12+
+with SQLite 3.38+ and JSON. Set PYTHON to the interpreter path if needed.
+
+```sh
+sh reader.sh setup
+sh reader.sh test
+sh reader.sh
+```
+
+Setup installs only the pinned Waitress wheel. Later runs work offline.
+The last command starts fictional data at http://127.0.0.1:8080/.
+For an already signed local release use
+`sh reader.sh pilot "$HOME/.local/share/lazy-news/pilot.sqlite3"`.
+Startup rechecks permissions, sign-off UID, freshness and integrity.
+Use the authoritative local database only. Never change a UID, move an
+old snapshot into service or copy the Linux database to bypass sign-off.
+The reader handles approved PNGs including images previously converted
+on Linux. It does not import native JPEG packages. Linux x86-64 tested.
+macOS and ARM are intended targets, still unverified. If host or UID
+differs, stop and arrange a reviewed handoff on the authoritative host.
+
+## Full Linux editor build and rehearsal
 
 From the reviewed checkout on CPython 3.12.16, SQLite 3.38+ with JSON,
 glibc and libseccomp.so.2, use a fresh environment.
@@ -14,6 +37,7 @@ umask 077
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r requirements-jpeg.txt
 .venv/bin/python -m pip check
+.venv/bin/python prerequisites.py --jpeg
 .venv/bin/python -m unittest -v
 .venv/bin/python rehearse.py
 ```
@@ -22,6 +46,7 @@ Open http://127.0.0.1:8080/ and stop with Ctrl+C. This disposable
 walkthrough uses a single fictional card. The server alone requires only
 requirements.txt. Keep optional Playwright and Chromium in a separate
 test environment with both requirement files and run `python mobile_pilot.py`.
+The default smoke uses PNG. Set TEST_JPEG=1 on the Linux editor for JPEG.
 It exercises the CLI in rehearsal mode, touches both languages at 375 × 812,
 checks links and image association, injects hostile values and tests expiry
 and revocation. Its screenshot contains only fiction.
@@ -31,6 +56,36 @@ and ARM conversion are unsupported. An amd64 Linux VM with its own browser
 is a possible alternative. Container emulation, nested seccomp and Docker
 Desktop are untested. A container's loopback is isolated. Do not publish
 ports, relax sandbox rules or change the bind address to work around this.
+
+## Private draft review before any staging
+
+Use a private directory outside the checkout. The formatter accepts a
+UTF-8 JSON list (1–8 notes, 32 KiB total) and writes a new owner-only
+text file. Keep notes outside Git. Run this in the checkout.
+
+```sh
+umask 077
+review="$HOME/.local/share/lazy-news-review"
+mkdir -p "$review"
+.reader/bin/python packet.py "$review/draft.txt" < "$review/notes.json"
+```
+
+See the fictional note in test_packet.py. Every note has provider, item,
+published (ISO date), locator and qualifier. Statistics add period and
+value. Stories add author, shared fact, en, ru and visual (proposed credit,
+capture date or fallback). Trade adds references with kind, url, date and
+locator for each document. Only today and yesterday UTC qualify.
+The last line hashes the preceding UTF-8 bytes including the final newline.
+This checksum is for comparing drafts only. Discard by the stated cutoff.
+No approval, live records, secrets or image bytes belong in a draft.
+
+Check both languages against originals, all material qualifiers, chronology,
+distinct evidence, rights and actual visual credit. If corrections are needed,
+regenerate under a new filename and repeat review. A supporting statistical
+release must exist by capture day. Review the actual time within that day.
+Only after genuine human checks prepare separate [intake records](README.md#daily-editorial-stories)
+on the editor host. Never pass the packet hash to sign-off. Compare the
+selected preview and approved visual with the reviewed packet before signing.
 
 ## Real edition
 
@@ -124,3 +179,19 @@ monitoring and incident ownership. No public or remote runtime was tested.
 - Offer a second fresh edition and observe voluntary return in aggregate.
   First-party coverage is limited. Broaden the mix before drawing conclusions
   about a daily habit. A fictional walkthrough cannot test that habit.
+
+
+## Future invitation-only service (design only)
+
+After separate approval, put a TLS gateway on a dedicated private host.
+Use an invite allowlist with an OIDC provider, MFA, short revocable sessions
+and Secure HttpOnly SameSite cookies. Authenticate every request, including
+images. Deny by default, strip forwarded headers, enforce origin, exact
+paths, rate and size limits and no caching. Forward only reader GET routes
+to a loopback service with a fixed upstream Host. Keep probes internal.
+Run under a dedicated account with read-only access and no egress.
+Keep editing, backups and keys on a separate operator machine. Before
+hosting, design and audit signed snapshot transfer, clock checks, rollback
+protection and fast revocation. The local UID check alone cannot secure
+cross-host publishing. Block release until those controls, privacy policy,
+incident ownership, domain and identity provider are approved and tested.
