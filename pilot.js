@@ -55,9 +55,17 @@ function attachImage(figure, item, fixture) {
 }
 
 function card(item, fixture) {
-  const source = fixture ? /^https:\/\/fixture\.invalid\/releases\/demo[0-9]{4}\/$/
+  let source = fixture ? /^https:\/\/fixture\.invalid\/releases\/demo[0-9]{4}\/$/
     : /^https:\/\/www\.eso\.org\/public\/news\/eso[0-9]{4}\/$/
-  const license = fixture ? 'https://fixture.invalid/license' : 'https://creativecommons.org/licenses/by/4.0/'
+  let license = fixture ? 'https://fixture.invalid/license' : 'https://creativecommons.org/licenses/by/4.0/'
+  const fed = /^https:\/\/www\.federalreserve\.gov\/newsevents\/pressreleases\/monetary[0-9]{8}a\.htm$/
+  const bls = /^https:\/\/www\.bls\.gov\/news\.release\/archives\/empsit_[0-9]{8}\.htm$/
+  const facts = !fixture && (fed.test(item.source) || bls.test(item.source))
+  if (facts) {
+    source = fed.test(item.source) ? fed : bls
+    license = source === fed ? 'https://www.federalreserve.gov/disclaimer.htm'
+      : 'https://www.bls.gov/opub/copyright-information.htm'
+  }
   if (typeof item.source !== 'string' || !source.test(item.source) || item.license !== license ||
       typeof item.assisted !== 'boolean' ||
       ![item.ru, item.en, item.credit, item.author, item.published].every(v => typeof v === 'string' && v.trim())) {
@@ -70,7 +78,7 @@ function card(item, fixture) {
   const figure = document.createElement('figure')
   figure.append(art, node('figcaption', ru ? 'Иллюстрация · не фото события'
     : 'Illustration · not a news photograph'))
-  attachImage(figure, item, fixture)
+  if (!facts) attachImage(figure, item, fixture)
   const date = node('time', (ru ? 'Опубликовано ' : 'Published ') + item.published)
   date.dateTime = item.published
   const changes = ru ? 'Сокращено и переведено' : 'Abridged and translated'
@@ -78,8 +86,13 @@ function card(item, fixture) {
   const by = item.author === item.credit ? item.credit : item.credit + ' · ' + item.author
   const links = document.createElement('nav')
   links.append(link(ru ? 'Источник' : 'Source', item.source),
-    link(fixture ? (ru ? 'Тестовая лицензия' : 'Test license') : 'CC BY 4.0', license))
-  article.append(figure, node('strong', by), date, node('p', ru ? item.ru : item.en),
+    link(fixture ? (ru ? 'Тестовая лицензия' : 'Test license') : facts ? (ru ? 'Условия' : 'Terms') : 'CC BY 4.0', license))
+  const status = item.status === 'estimate' ? (ru ? 'Оценка' : 'Estimate')
+    : item.status === 'preliminary' ? (ru ? 'Предварительно' : 'Preliminary')
+      : (ru ? 'По данным источника' : 'Source report')
+  const update = item.updated ? (ru ? ' · Обновлено' : ' · Updated') : ''
+  const checked = node('small', (ru ? 'Проверено ' : 'Verified ') + item.verified + ' · ' + status + update)
+  article.append(figure, node('strong', by), date, checked, node('p', ru ? item.ru : item.en),
     node('small', changes + (item.assisted ? ai : '')), links)
   return article
 }

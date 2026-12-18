@@ -1,4 +1,4 @@
-# Lazy News · M3d private reader
+# Lazy News · M3e private reader
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -398,7 +398,34 @@ does not change a previous decision. There is no automatic monitoring.
 
 Use [the fixture fields](test_intake.py) as the exact JSON schema. One UTF-8
 object up to 4096 bytes, printable strings up to 280 characters each. The
-only non-fixture provider is `eso`. Before recording a positive decision:
+optional `status` field defaults to `reported` for legacy ESO or fixture
+records. Use `preliminary` for tentative findings and `estimate` for estimates.
+Preserve uncertainty in both sentences. The verification date reflects
+operator review of the linked evidence, not independent confirmation.
+
+Select multiple approved IDs in one edition. Never mix fixtures with real
+records. For the following additional providers set item to the publication
+date (YYYY-MM-DD), author and credit to the exact issuer below, and both
+policy and license to the linked terms. Check the dated first-party release,
+including exceptions and subsequent corrections. Use only independently
+written facts. No copied text, graphics or photos.
+
+- `fed` · Federal Reserve Board · [terms](https://www.federalreserve.gov/disclaimer.htm)
+  · `https://www.federalreserve.gov/newsevents/pressreleases/monetaryYYYYMMDDa.htm`
+  · explicit `reported` for announced policy decisions only.
+- `bls` · U.S. Bureau of Labor Statistics · [terms](https://www.bls.gov/opub/copyright-information.htm)
+  · `https://www.bls.gov/news.release/archives/empsit_MMDDYYYY.htm`
+  · explicit `estimate` for Employment Situation releases.
+
+Keep one primary link per event and record its paragraph in locator.
+Defer disputes, unsafe claims and stories requiring independent corroboration
+until multiple evidence records are supported. Check for duplicate events
+manually. Stage a corrected pair against the same URL with fresh timestamps,
+approve and reselect. Any newer revision invalidates the old edition.
+The reader marks replacements as updated, including renewed reviews.
+Withdraw immediately if the source changes URL or loses clearance.
+
+For `eso`, before recording a positive decision:
 
 1. Open the [official release index](https://www.eso.org/public/news/) manually.
    Confirm the page is an ESO press release, its exact ID and original day.

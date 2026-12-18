@@ -15,6 +15,12 @@ from editorial import connect
 from importer import timestamp, unique
 
 LIMIT = 4096
+PUBLIC_FACTS = {
+    "fed": ("https://www.federalreserve.gov/newsevents/pressreleases/monetary",
+            "%Y%m%da.htm", "Federal Reserve Board", "https://www.federalreserve.gov/disclaimer.htm"),
+    "bls": ("https://www.bls.gov/news.release/archives/empsit_",
+            "%m%d%Y.htm", "U.S. Bureau of Labor Statistics", "https://www.bls.gov/opub/copyright-information.htm"),
+}
 PROVIDERS = {
     "eso": ("https://www.eso.org/public/news/", r"eso[0-9]{4}", "ESO",
             "https://www.eso.org/public/outreach/copyright/",
@@ -34,15 +40,28 @@ def validate(raw: bytes):
     if len(raw) > LIMIT:
         raise ValueError("size")
     row = json.loads(raw.decode(), object_pairs_hook=unique)
-    if (not isinstance(row, dict) or row.keys() != FIELDS
+    if (not isinstance(row, dict) or row.keys() not in (FIELDS, FIELDS | {"status"})
             or any(type(v) is not str or not 1 <= len(v) <= 280 or v != v.strip()
                    or not v.isprintable() or '<' in v or '>' in v for v in row.values())):
         raise ValueError("schema")
     provider = row["provider"]
-    if provider not in PROVIDERS:
+    if row.get("status", "reported") not in ("reported", "estimate", "preliminary"):
+        raise ValueError("uncertainty")
+    if provider in PUBLIC_FACTS:
+        prefix, fmt, credit, policy = PUBLIC_FACTS[provider]
+        expected = prefix + datetime.strptime(row["published"], "%Y-%m-%d").strftime(fmt)
+        license_url = policy
+        if (row["item"] != row["published"] or row["author"] != credit
+                or row.get("status") != ("estimate" if provider == "bls" else "reported")):
+            raise ValueError("release")
+    elif provider not in PROVIDERS:
         raise ValueError("provider")
-    prefix, pattern, credit, policy, license_url = PROVIDERS[provider]
-    if (not re.fullmatch(pattern, row["item"]) or row["url"] != prefix + row["item"] + "/"
+    else:
+        prefix, pattern, credit, policy, license_url = PROVIDERS[provider]
+        if not re.fullmatch(pattern, row["item"]):
+            raise ValueError("item")
+        expected = prefix + row["item"] + "/"
+    if (row["url"] != expected
             or row["credit"] != credit or row["policy"] != policy or row["license"] != license_url
             or row["rights"] != "private-storage-summary-translation"
             or row["exceptions"] != "checked-first-party-text-only"
@@ -163,7 +182,7 @@ def assemble(db, ids):
             or any(type(i) is not int for i in ids) or len(set(ids)) != len(ids)):
         raise ValueError("edition")
     rows = [check(db, rid, "approve") for rid in ids]
-    if len({r["provider"] for r in rows}) != 1:
+    if len({r["provider"] == "fixture" for r in rows}) != 1:
         raise ValueError("mixed fixture and real data")
     return dict(private=True, publishable=False, synthetic=rows[0]["provider"] == "fixture",
                 records=rows)
