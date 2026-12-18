@@ -2,6 +2,8 @@
 import re
 from datetime import date, timedelta
 
+from importer import timestamp
+
 UK = "https://www.gov.uk/government/statistics/"
 CA = "https://www150.statcan.gc.ca/n1/daily-quotidien/"
 OGL = "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
@@ -112,7 +114,8 @@ def check(row, fact, today):
                        or len(v) > 280 or "<" in v or ">" in v for v in ref.values())):
             raise ValueError("reference")
         other = date.fromisoformat(ref["published"])
-        if (other.isoformat() != ref["published"] or not day <= other <= today
+        cutoff = min(today, timestamp(row["captured"]).date())
+        if (other.isoformat() != ref["published"] or not day <= other <= cutoff
                 or ref["url"] == url or ref["issuer"] != issuer
                 or ref["url"] != origin(metric, other, period, ref["item"])[0]
                 or (ref["metric"], ref["period"], ref["value"], ref["status"])
