@@ -38,7 +38,10 @@ function attachImage(figure, item, fixture) {
   const caption = document.createElement('figcaption')
   caption.append(node('b', image.credit))
   if (image.creator !== image.credit) caption.append(node('small', image.creator))
-  const details = ru ? 'PNG · без обрезки · метаданные удалены' : 'PNG · uncropped · metadata removed'
+  const format = image.jpeg ? 'JPEG → PNG' : 'PNG'
+  const resize = image.jpeg === 'half' ? (ru ? ' · уменьшено вдвое' : ' · half size') : ''
+  const details = format + resize + (ru ? ' · без обрезки · метаданные удалены'
+    : ' · uncropped · metadata removed')
   caption.append(node('small', details), link(ru ? 'Изображение' : 'Image', image.page),
     link(fixture ? (ru ? 'Тестовая лицензия' : 'Test license') : 'CC BY 4.0', item.license))
   const until = loadedAt + image.lifetime
