@@ -4,3 +4,7 @@ mobile.png
 .venv/
 .browser/
 *.sqlite3*
+*.archive
+*.restore
+*.db
+*.db-*

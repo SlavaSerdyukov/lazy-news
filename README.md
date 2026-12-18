@@ -1,4 +1,7 @@
-# Lazy News · M4 private reader
+# Lazy News · M5 closed pilot candidate
+
+See the [operator runbook and observer checklist](PILOT.md) for the signed
+local pilot. The default command below runs a fictional demo.
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -12,7 +15,7 @@ independent corroboration. CSS supplies the illustrations.
 
 ## Run locally
 
-Use CPython 3.12 with SQLite 3.37+ on Linux. From the repository root run
+Use CPython 3.12 with SQLite 3.38+ with JSON on Linux. From the repository root run
 
 ```sh
 python3 -m venv .venv
@@ -56,7 +59,7 @@ validation can miss changes in meaning and duplicate events under other IDs.
 ## Private editorial commands
 
 Waitress serves the fixed WSGI read routes with four threads, a connection
-limit of 64, a 15-second idle timeout, 8 KiB header and 1 KiB request body
+limit of 32, a 15-second idle timeout, 8 KiB header and 1 KiB request body
 limits. There is no access logger in the application. Never send secrets.
 CI verifies the pinned wheel hash and dependency consistency. These checks
 do not scan for vulnerabilities. The default mobile UI uses the built-in demo. The optional selected edition
@@ -229,7 +232,7 @@ regression check used `mobile.py`.
 ## M3b private mobile reader
 
 Keep the default server stopped. Follow the rehearsal below through
-`select`, **before withdrawal**, then run `python3 app.py --pilot-db "$db"`
+`select`, **before withdrawal**, then run `python3 app.py --rehearsal-db "$db"`
 and open http://127.0.0.1:8080/ on the same machine. Stop with Ctrl+C.
 Use a trusted single-user machine. Loopback restricts network reach but
 does not authenticate local users. Do not forward ports or expose this server.

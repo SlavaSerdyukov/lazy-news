@@ -1,0 +1,126 @@
+# Closed pilot runbook
+
+Use a trusted single-user Linux x86-64 machine. Keep the browser and
+Waitress on that machine. No keys, accounts or network hosting are required.
+Every local process can potentially reach loopback. Never forward the port.
+
+## Build and rehearse
+
+From the reviewed checkout on CPython 3.12.16, SQLite 3.38+ with JSON,
+glibc and libseccomp.so.2, use a fresh environment.
+
+```sh
+umask 077
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r requirements-jpeg.txt
+.venv/bin/python -m pip check
+.venv/bin/python -m unittest -v
+.venv/bin/python rehearse.py
+```
+
+Open http://127.0.0.1:8080/ and stop with Ctrl+C. This disposable
+walkthrough uses a single fictional card. The server alone requires only
+requirements.txt. Keep optional Playwright and Chromium in a separate
+test environment with both requirement files and run `python mobile_pilot.py`.
+It exercises the CLI in rehearsal mode, touches both languages at 375 × 812,
+checks links and image association, injects hostile values and tests expiry
+and revocation. Its screenshot contains only fiction.
+
+The supported wheel hashes target CPython 3.12 Linux x86-64. Native macOS
+and ARM conversion are unsupported. An amd64 Linux VM with its own browser
+is a possible alternative. Container emulation, nested seccomp and Docker
+Desktop are untested. A container's loopback is isolated. Do not publish
+ports, relax sandbox rules or change the bind address to work around this.
+
+## Real edition
+
+Keep the owner-only directory (0700) and database (0600) outside Git.
+Use [manual intake](README.md#daily-editorial-stories) to check, stage,
+approve, attach licensed media if applicable and select a current edition.
+Use the existing database. Never create a replacement to bypass history.
+
+```sh
+db="$HOME/.local/share/lazy-news/pilot.sqlite3"
+.venv/bin/python intake.py "$db" preview
+.venv/bin/python operations.py "$db" candidate
+```
+
+Stop edits during review. A named responsible editor must actually check
+the selected revision IDs, evidence and original dates, caveats, both
+languages, duplication, source and image rights, credits, pending
+takedowns and expiry. Review locally, without screen sharing or capturing
+private notes. Compare the candidate fingerprint before and after review.
+Only after completing review enter that exact fingerprint below.
+
+```sh
+read -r fingerprint
+.venv/bin/python operations.py "$db" sign-off "$fingerprint" --human-reviewed
+.venv/bin/python operations.py "$db" preflight
+.venv/bin/python app.py --pilot-db "$db"
+```
+
+Stop on any failure. The CLI records a local UID, timestamp and content
+fingerprint. This is an operator attestation. It cannot authenticate a
+person, prove truth or detect a dishonest owner. Never sign a simulation.
+Reselection or new media requires new sign-off. The current edition must
+pass all checks at startup. GET /healthz reports liveness. GET /readyz
+rechecks availability. Both return empty bodies (200 or 503). Full SQLite
+integrity and PNG checks run at preflight. Reads recheck selection,
+approvals, current UTC day, digest and sign-off. An expired or revoked
+photo falls back to an illustration. Withdraw the story too if required.
+Browser refresh can lag by seconds or longer on suspended devices.
+
+Four workers, 32 connections, backlog 32, 15-second idle timeout, 8 KiB
+headers and 1 KiB request bodies limit local load. CLI server logging is
+suppressed apart from startup address and generic errors. Use status codes
+and local preflight for diagnosis. Keep identifiers, URLs, content, secrets
+and visitor details out of incident notes.
+
+## Recovery and incidents
+
+Stop the server before maintenance. Use fresh destinations on protected,
+encrypted storage. Keep a trusted checksum separately.
+
+```sh
+.venv/bin/python operations.py "$db" backup "$db.archive"
+sha256sum "$db.archive"
+# Compare with the separately recorded checksum before recovery.
+.venv/bin/python operations.py "$db.archive" restore "$db.restore"
+```
+
+SQLite copies a consistent snapshot. Both outputs have separate quarantine
+identities and no release sign-offs. Neither can start a pilot, even renamed.
+Restore is for isolated inspection only. No promotion command exists.
+Do not reset database identities. Reconcile every revision, original date,
+revocation, rights expiry and correction against the latest trusted operator
+history. Re-enter cleared material through normal intake on the authoritative
+database and obtain fresh approval. If that history is lost, stay offline
+pending a separately reviewed reconstruction. Remove expired copies per
+the owner's retention policy.
+
+On a bad story withdraw it immediately. For rights loss revoke the relevant
+record or asset. Stop serving, close tabs and verify refusal. Previously
+delivered copies cannot be recalled. Preserve minimal audit evidence.
+Roll back code only to a reviewed compatible build with these gates,
+reinstall pinned dependencies, rerun tests and preflight. Never revert
+live data or substitute a demo. If compromise is suspected isolate the
+machine and require independent security review before restart.
+
+Before each session review [Waitress advisories](https://github.com/Pylons/waitress/security/advisories),
+[decoder dependencies](README.md#offline-jpeg-approval), runtime and OS
+patches, staged files and secrets. Hash checks and pip check do not audit
+vulnerabilities. Further hosting requires separate approval, host and
+jurisdiction decisions, authentication, TLS, secret storage, retention,
+monitoring and incident ownership. No public or remote runtime was tested.
+
+## Observer checklist
+
+- Ask for preferred language. Do not collect names, contact details,
+  identifiers, recordings or analytics.
+- Offer one minute to catch up. Note completion and friction in aggregate.
+- Without prompting, ask for the gist and one material qualification.
+- Ask the reader to find the original, distinguish imagery from illustration
+  and explain what they trust or doubt.
+- Offer a second fresh edition and observe voluntary return in aggregate.
+  First-party coverage is limited. Broaden the mix before drawing conclusions
+  about a daily habit. A fictional walkthrough cannot test that habit.

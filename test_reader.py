@@ -26,7 +26,7 @@ def fixture(path, age=0):
 
 
 def serve(pipe, path):
-    httpd = server(0, pilot=path)
+    httpd = server(0, pilot=path, rehearsal=True)
     pipe.send(httpd.effective_port)
     httpd.run()
 
