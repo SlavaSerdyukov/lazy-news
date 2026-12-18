@@ -1,4 +1,4 @@
-# Lazy News · M3e private reader
+# Lazy News · M4 private reader
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -394,7 +394,55 @@ this database. Withdraw or revoke the latest revision immediately if a
 source disappears, changes or loses clearance. A rejected input alone
 does not change a previous decision. There is no automatic monitoring.
 
-### Operator contract
+### Daily statistical candidates
+
+Daily mode accepts only original releases dated today or yesterday UTC.
+The conservative calendar cutoff avoids inventing publication times. A
+review never refreshes the release date. Existing records remain readable
+as labeled context. Daily, legacy and synthetic records cannot be mixed
+in one selection. The server rechecks freshness on reads.
+
+Use the operator fields below plus the structured `fact` in
+[test_facts.candidate](test_facts.py). For a private real record set
+provider to the metric, status to `estimate`, and item to the ISO publication
+day for the UK or the lowercase Daily release letter for Canada. Use
+`facts.origin(metric, date.fromisoformat(published), period, item)` for the
+exact URL, issuer (author and credit) and terms (license and policy).
+Compare to the actual original. Never infer existence from the pattern.
+Use the final month YYYY-MM and a positive decimal string. The four
+supported measurements are England seasonally adjusted quarterly starts
+(units), UK major producers’ three-month renewable share (%), Canadian
+monthly industrial product index decline (%) and foreign net buying of
+Canadian securities (CAD billions). Do not use for other directions or units.
+Use `facts.render(metric, period, value)` to populate both sentences.
+Only low-risk, attributable estimates qualify. Enter an exact primary
+locator and review both translations against the original before approval.
+
+Run `python3 intake.py "$db" check < "$record"` before stage. This reads
+one bounded JSON object without opening the database. It neither approves
+nor verifies truth. Stage, inspect, approve and select as below. Approval
+is the operator's human evidence, rights and bilingual review decision.
+Check population, rounding, exclusions, period, revisions and any material
+caveat. Defer if a template cannot convey it. Mark AI assistance accurately.
+The labeled cases in test_facts.py show the limits of exact comparison.
+A wrong value entered consistently can pass. Locators are inert private data.
+
+Use an empty support list or one additional same-issuer release as shown
+in test_support. It must match the claim exactly and use a separate link.
+A link already tracked as a primary record blocks selection as support.
+Support is reviewed under the same terms and timestamp and stays private.
+It cannot establish independence. Defer any story needing independent
+confirmation. Withdraw immediately on conflict or evidence loss. Correct
+the same URL and reselect. Duplicate metric/period pairs block selection.
+Cross-edition matching and detection of unreported revisions remain manual.
+
+On 2026-12-18 the UK releases checked displayed [OGL v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+[Statistics Canada](https://www.statcan.gc.ca/en/terms-conditions/open-licence)
+permits value-added products with attribution and no implied endorsement.
+Recheck every item and exclude third-party content. No photos for these
+providers. This narrow statistical briefing cannot represent world news.
+
+### Legacy and shared operator contract
 
 Use [the fixture fields](test_intake.py) as the exact JSON schema. One UTF-8
 object up to 4096 bytes, printable strings up to 280 characters each. The

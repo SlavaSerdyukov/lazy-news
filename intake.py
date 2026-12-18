@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import facts
 from editorial import connect
 from importer import timestamp, unique
 
@@ -40,6 +41,8 @@ def validate(raw: bytes):
     if len(raw) > LIMIT:
         raise ValueError("size")
     row = json.loads(raw.decode(), object_pairs_hook=unique)
+    structured = type(row) is dict and "fact" in row
+    fact = row.pop("fact") if structured else None
     if (not isinstance(row, dict) or row.keys() not in (FIELDS, FIELDS | {"status"})
             or any(type(v) is not str or not 1 <= len(v) <= 280 or v != v.strip()
                    or not v.isprintable() or '<' in v or '>' in v for v in row.values())):
@@ -47,7 +50,10 @@ def validate(raw: bytes):
     provider = row["provider"]
     if row.get("status", "reported") not in ("reported", "estimate", "preliminary"):
         raise ValueError("uncertainty")
-    if provider in PUBLIC_FACTS:
+    if structured:
+        expected, credit, policy, license_url = facts.check(row, fact, now().date())
+        row["fact"] = fact
+    elif provider in PUBLIC_FACTS:
         prefix, fmt, credit, policy = PUBLIC_FACTS[provider]
         expected = prefix + datetime.strptime(row["published"], "%Y-%m-%d").strftime(fmt)
         license_url = policy
@@ -182,6 +188,12 @@ def assemble(db, ids):
             or any(type(i) is not int for i in ids) or len(set(ids)) != len(ids)):
         raise ValueError("edition")
     rows = [check(db, rid, "approve") for rid in ids]
+    keys = [(r["fact"]["metric"], r["fact"]["period"]) for r in rows if "fact" in r]
+    references = [ref["url"] for row in rows if "fact" in row for ref in row["fact"]["support"]]
+    if len(set(references)) != len(references) or any(latest(db, url) for url in references):
+        raise ValueError("reused evidence")
+    if keys and (len(keys) != len(rows) or len(set(keys)) != len(keys)):
+        raise ValueError("duplicate claim or mixed context")
     if len({r["provider"] == "fixture" for r in rows}) != 1:
         raise ValueError("mixed fixture and real data")
     return dict(private=True, publishable=False, synthetic=rows[0]["provider"] == "fixture",
@@ -209,6 +221,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
     commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("check")
     for action in ("init", "stage", "preview"):
         commands.add_parser(action)
     for action in ("approve", "withdraw", "revoke"):
@@ -217,6 +230,12 @@ def main():
     cmd.add_argument("expected", type=int)
     cmd.add_argument("ids", nargs="+", type=int)
     args = parser.parse_args()
+    if args.action == "check":
+        row = validate(sys.stdin.buffer.read(LIMIT + 1))
+        if "fact" not in row:
+            raise ValueError("context only")
+        print("Mechanical checks passed. Human evidence and translation review required.")
+        return
     result = None
     with database(args.path, init=args.action == "init", readonly=args.action == "preview") as db:
         if args.action == "stage":
