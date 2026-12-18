@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import facts
+import stories
 from editorial import connect
 from importer import timestamp, unique
 
@@ -41,6 +42,8 @@ def validate(raw: bytes):
     if len(raw) > LIMIT:
         raise ValueError("size")
     row = json.loads(raw.decode(), object_pairs_hook=unique)
+    narrative = type(row) is dict and "story" in row
+    story = row.pop("story") if narrative else None
     structured = type(row) is dict and "fact" in row
     fact = row.pop("fact") if structured else None
     if (not isinstance(row, dict) or row.keys() not in (FIELDS, FIELDS | {"status"})
@@ -50,7 +53,12 @@ def validate(raw: bytes):
     provider = row["provider"]
     if row.get("status", "reported") not in ("reported", "estimate", "preliminary"):
         raise ValueError("uncertainty")
-    if structured:
+    if narrative:
+        if structured or row["changes"] != "original-bilingual-summary":
+            raise ValueError("story format")
+        expected, credit, policy, license_url = stories.check(row, story, now().date())
+        row["story"] = story
+    elif structured:
         expected, credit, policy, license_url = facts.check(row, fact, now().date())
         row["fact"] = fact
     elif provider in PUBLIC_FACTS:
@@ -71,7 +79,7 @@ def validate(raw: bytes):
             or row["credit"] != credit or row["policy"] != policy or row["license"] != license_url
             or row["rights"] != "private-storage-summary-translation"
             or row["exceptions"] != "checked-first-party-text-only"
-            or row["images"] != "denied" or row["changes"] != "abridged-and-translated"
+            or row["images"] != "denied" or (not narrative and row["changes"] != "abridged-and-translated")
             or row["ai"] not in ("none", "AI-assisted summary and translation")):
         raise ValueError("scope")
     captured, reviewed = timestamp(row["captured"]), timestamp(row["reviewed"])
@@ -136,7 +144,13 @@ def fingerprint(row):
 
 
 def check_original_date(db, row):
-    if row["provider"] == "fixture":
+    if "story" in row:
+        event = row["story"]["event"]
+        for url, in db.execute("SELECT DISTINCT url FROM record WHERE json_extract(payload, '$.story.event')=?",
+                               (event,)):
+            if url != row["url"]:
+                raise ValueError("event already bound")
+    if row["provider"] == "fixture" and "story" not in row:
         return
     first = db.execute("SELECT payload FROM record WHERE url=? ORDER BY id LIMIT 1",
                        (row["url"],)).fetchone()
@@ -145,6 +159,8 @@ def check_original_date(db, row):
         original = json.loads(first[0], object_pairs_hook=unique)
         if not isinstance(original, dict) or original.get("published") != row["published"]:
             raise ValueError("original publication date changed")
+        if original.get("story", {}).get("event") != row.get("story", {}).get("event"):
+            raise ValueError("event identity changed")
 
 
 def stage(db, raw):
@@ -203,6 +219,11 @@ def assemble(db, ids):
         raise ValueError("edition")
     rows = [check(db, rid, "approve") for rid in ids]
     keys = [(r["fact"]["metric"], r["fact"]["period"]) for r in rows if "fact" in r]
+    for lang in ("en", "ru"):
+        copies = [" ".join(r[lang].casefold().split()) for r in rows if "story" in r]
+        if len(copies) != len(set(copies)):
+            raise ValueError("duplicate story copy")
+    keys.extend(("story", r["story"]["event"]) for r in rows if "story" in r)
     references = [ref["url"] for row in rows if "fact" in row for ref in row["fact"]["support"]]
     if len(set(references)) != len(references) or any(latest(db, url) for url in references):
         raise ValueError("reused evidence")
@@ -246,7 +267,7 @@ def main():
     args = parser.parse_args()
     if args.action == "check":
         row = validate(sys.stdin.buffer.read(LIMIT + 1))
-        if "fact" not in row:
+        if "fact" not in row and "story" not in row:
             raise ValueError("context only")
         with database(args.path, readonly=True) as db:
             check_original_date(db, row)

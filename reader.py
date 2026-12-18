@@ -31,6 +31,8 @@ def edition(path: Path, image=None):
             card.update(verified=row["reviewed"][:10], status=row.get("status", "reported"),
                         updated=bool(db.execute("SELECT 1 FROM record WHERE url=? AND id<?",
                                                 (row["url"], rid)).fetchone()))
+            if "story" in row:
+                card["event"] = row["story"]["event"]
             if "fact" in row:
                 card["metric"] = row["fact"]["metric"]
                 card["period"] = row["fact"]["period"]
@@ -41,6 +43,8 @@ def edition(path: Path, image=None):
                     return png
                 lifetime = int((end - intake.now()).total_seconds() * 1000)
                 if lifetime > 0:
+                    if row["provider"] == "earth":
+                        info["captured"] = row["story"]["photo"]["captured"]
                     card["image"] = dict(info, lifetime=lifetime)
         if image is not None:
             raise ValueError("image unavailable")

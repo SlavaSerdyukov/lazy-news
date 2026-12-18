@@ -103,7 +103,7 @@ FIELDS = set("original_sha256 article page creator credit policy license reviewe
 
 
 def review(raw, row):
-    if row["provider"] not in ("fixture", "eso") or len(raw) > 4096:
+    if row["provider"] not in ("fixture", "eso", "earth") or len(raw) > 4096:
         raise ValueError("metadata limit")
     m = json.loads(raw.decode(), object_pairs_hook=intake.unique)
     if (type(m) is not dict or m.keys() != FIELDS or any(
@@ -113,9 +113,14 @@ def review(raw, row):
     page = (r"https://www\.eso\.org/public/images/(eso[0-9]{4})[a-z]/"
             if row["provider"] == "eso" else r"https://fixture\.invalid/images/(demo[0-9]{4})[a-z]/")
     match = re.fullmatch(page, m["page"])
+    associated = match and match[1] == row["item"]
+    if row["provider"] == "earth":
+        photo = row["story"].get("photo")
+        associated = (photo and m["page"] == row["url"] and m["original_sha256"] == photo["sha256"]
+                      and m["credit"] == m["creator"] == photo["credit"])
     start, end = map(intake.timestamp, (m["reviewed"], m["expires"]))
     if (not re.fullmatch("[a-f0-9]{64}", m["original_sha256"])
-            or not match or match[1] != row["item"] or m["article"] != row["url"]
+            or not associated or m["article"] != row["url"]
             or m["license"] != row["license"] or m["policy"] != row["policy"]
             or m["rights"] not in (PNG_RIGHTS, *JPEG_RIGHTS)
             or any(m[k] != "none" for k in ("people", "exceptions", "endorsement", "credit_links"))
