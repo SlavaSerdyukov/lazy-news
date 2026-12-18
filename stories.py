@@ -4,7 +4,12 @@ from datetime import date
 
 NASA = "https://science.nasa.gov/earth/earth-observatory/"
 MEDIA = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+REVIEW = "human-checked-evidence-rights-en-ru"
+TRADE = "https://policy.trade.ec.europa.eu/news/"
 SOURCES = {
+    "trade": (TRADE, r"[a-z0-9]+(?:-[a-z0-9]+)*", "European Commission",
+              "https://commission.europa.eu/legal-notice_en",
+              "https://creativecommons.org/licenses/by/4.0/"),
     "earth": (NASA, r"[a-z0-9]+(?:-[a-z0-9]+)+", "NASA Earth Observatory",
               "https://science.nasa.gov/earth/faq/", MEDIA),
     "eso": ("https://www.eso.org/public/news/", r"eso[0-9]{4}", "ESO",
@@ -24,6 +29,43 @@ def fields(value, names):
             raise ValueError("story field")
 
 
+# Only link to the Council receipt, never relabel the enclosed proposal.
+DOCUMENTS = {
+    "receipt": ("Council of the European Union",
+                r"https://data[.]consilium[.]europa[.]eu/doc/document/ST-[1-9][0-9]{3,4}-([0-9]{4})-INIT/en/pdf",
+                "https://www.consilium.europa.eu/en/about-site/copyright/"),
+    "procedure": ("Australian Department of Foreign Affairs and Trade",
+                  r"https://www[.]dfat[.]gov[.]au/trade/agreements/not-yet-in-force/[a-z0-9-]+/next-steps",
+                  "https://www.dfat.gov.au/about-us/about-this-website/copyright"),
+    "test": ("Example Registry", r"https://registry[.]invalid/records/[0-9]{4}",
+             "https://registry.invalid/terms"),
+}
+
+
+def document(row, ref, seen):
+    fields(ref, "kind issuer url date locator terms decision")
+    kind = ref["kind"]
+    if (kind not in DOCUMENTS or row["provider"] not in ("trade", "fixture")
+            or (kind == "test") != (row["provider"] == "fixture")):
+        raise ValueError("unreviewed document")
+    issuer, pattern, terms = DOCUMENTS[kind]
+    match = re.fullmatch(pattern, ref["url"])
+    day = date.fromisoformat(ref["date"])
+    if (not match or day.isoformat() != ref["date"] or issuer != ref["issuer"]
+            or issuer == row["credit"] or issuer in seen or ref["terms"] != terms
+            or ref["decision"] != "rights-cleared-consistent-link-only"
+            or not row["published"] <= ref["date"] <= row["reviewed"][:10]
+            or (kind == "receipt" and match[1] != ref["date"][:4])
+            or (kind == "procedure" and ref["date"] != row["reviewed"][:10])):
+        raise ValueError("document conflict")
+    seen.add(issuer)
+
+
+def documents(row):
+    return [claim["document"] for claim in row.get("story", {}).get("claims", [])
+            if "document" in claim]
+
+
 def check(row, story, today):
     if type(story) is not dict or row["provider"] not in SOURCES:
         raise ValueError("story source")
@@ -33,7 +75,7 @@ def check(row, story, today):
     fields(header, "event risk review")
     if (not re.fullmatch("[a-z0-9]+(?:-[a-z0-9]+)+", header["event"])
             or header["risk"] != "low-first-party"
-            or header["review"] != "human-checked-evidence-rights-en-ru"
+            or header["review"] != REVIEW
             or row.get("status") not in ("reported", "preliminary")
             or not 0 <= (today - date.fromisoformat(row["published"])).days <= 1):
         raise ValueError("defer story")
@@ -42,10 +84,16 @@ def check(row, story, today):
         raise ValueError("story item")
     if type(claims) is not list or not 1 <= len(claims) <= 2:
         raise ValueError("claim count")
-    for claim in claims:
+    seen = set()
+    for original in claims:
+        if type(original) is not dict:
+            raise ValueError("claim")
+        claim = original.copy()
+        if claim.get("evidence") == "institutional-document":
+            document(row, claim.pop("document", None), seen)
+        elif row["provider"] == "trade" or claim.get("evidence") != "primary-only-sufficient":
+            raise ValueError("defer unsupported claim")
         fields(claim, "subject_en subject_ru en ru qualifier_en qualifier_ru locator evidence")
-        if claim["evidence"] != "primary-only-sufficient":
-            raise ValueError("independent evidence required")
         for lang, alphabet in (("en", "[A-Za-z]"), ("ru", "[А-Яа-яЁё]")):
             sentence = claim[lang]
             if (not re.fullmatch(r"[^.!?。！？…]+[.]", sentence) or not re.search(alphabet, sentence)
@@ -57,6 +105,8 @@ def check(row, story, today):
         if bool(re.search(r"\b(not|never|no)\b", claim["en"], re.I)) != bool(
                 re.search(r"\b(не|никогда|нет)\b", claim["ru"], re.I)):
             raise ValueError("check negation")
+    if row["provider"] == "trade" and DOCUMENTS["receipt"][0] not in seen:
+        raise ValueError("procedure alone cannot establish receipt")
     for lang in ("en", "ru"):
         if len({c[lang].casefold() for c in claims}) != len(claims):
             raise ValueError("repeated sentence")
@@ -69,4 +119,5 @@ def check(row, story, today):
                 or date.fromisoformat(photo["captured"]).isoformat() != photo["captured"]
                 or photo["captured"] > row["published"]):
             raise ValueError("photo evidence")
-    return prefix + row["item"] + "/", issuer, policy, license_url
+    suffix = "-" + row["published"] + "_en" if row["provider"] == "trade" else "/"
+    return prefix + row["item"] + suffix, issuer, policy, license_url

@@ -225,6 +225,7 @@ def assemble(db, ids):
             raise ValueError("duplicate story copy")
     keys.extend(("story", r["story"]["event"]) for r in rows if "story" in r)
     references = [ref["url"] for row in rows if "fact" in row for ref in row["fact"]["support"]]
+    references.extend(ref["url"] for row in rows for ref in stories.documents(row))
     if len(set(references)) != len(references) or any(latest(db, url) for url in references):
         raise ValueError("reused evidence")
     if keys and (len(keys) != len(rows) or len(set(keys)) != len(keys)):

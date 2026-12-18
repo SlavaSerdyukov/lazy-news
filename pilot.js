@@ -58,6 +58,27 @@ function attachImage(figure, item, fixture) {
   photo.src = '/media/' + image.id
 }
 
+function evidence(article, item, fixture, trade) {
+  if (!trade && !item.documents) return
+  const refs = item.documents
+  if ((!trade && !fixture) || !Array.isArray(refs) || !refs.length || refs.length > 2) throw Error()
+  article.append(node('small', ru ? 'Документы участников · не независимая журналистика'
+    : 'Institutional evidence · not independent reporting'))
+  for (const ref of refs) {
+    let label
+    if (fixture && ref.kind === 'test' && /^https:\/\/registry\.invalid\/records\/[0-9]{4}$/.test(ref.url)) {
+      label = 'Fixture'
+    } else if (trade && ref.kind === 'receipt' &&
+        /^https:\/\/data\.consilium\.europa\.eu\/doc\/document\/ST-[1-9][0-9]{3,4}-[0-9]{4}-INIT\/en\/pdf$/.test(ref.url)) {
+      label = ru ? 'Получено · PDF' : 'Received · PDF'
+    } else if (trade && ref.kind === 'procedure' &&
+        /^https:\/\/www\.dfat\.gov\.au\/trade\/agreements\/not-yet-in-force\/[a-z0-9-]+\/next-steps$/.test(ref.url)) {
+      label = ru ? 'Порядок действий · проверено' : 'Procedure · checked'
+    } else throw Error()
+    article.append(link(ref.issuer + ' · ' + label + ' ' + ref.date, ref.url))
+  }
+}
+
 function card(item, fixture) {
   let source = fixture ? /^https:\/\/fixture\.invalid\/releases\/demo[0-9]{4}\/$/
     : /^https:\/\/www\.eso\.org\/public\/news\/eso[0-9]{4}\/$/
@@ -69,7 +90,11 @@ function card(item, fixture) {
   const daily = !fixture && (canada.test(item.source) || uk.test(item.source))
   const facts = !fixture && (fed.test(item.source) || bls.test(item.source))
   const nasa = !fixture && earth.test(item.source)
-  if (nasa) {
+  const commission = /^https:\/\/policy\.trade\.ec\.europa\.eu\/news\/[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{4}-[0-9]{2}-[0-9]{2}_en$/
+  const trade = !fixture && commission.test(item.source)
+  if (trade) {
+    source = commission
+  } else if (nasa) {
     source = earth
     license = 'https://www.nasa.gov/nasa-brand-center/images-and-media/'
   } else if (daily) {
@@ -93,7 +118,7 @@ function card(item, fixture) {
   const figure = document.createElement('figure')
   figure.append(art, node('figcaption', ru ? 'Иллюстрация · не фото события'
     : 'Illustration · not a news photograph'))
-  if (!facts && !daily) attachImage(figure, item, fixture)
+  if (!trade && !facts && !daily) attachImage(figure, item, fixture)
   const date = node('time', (ru ? 'Опубликовано ' : 'Published ') + item.published)
   date.dateTime = item.published
   const changes = item.metric || item.event ? (ru ? 'Редакционная сводка по данным источника' : 'Original summary of source data') : ru ? 'Сокращено и переведено' : 'Abridged and translated'
@@ -121,6 +146,7 @@ function card(item, fixture) {
       '. This does not constitute an endorsement by Statistics Canada of this product.'))
   }
   if (daily && source === uk) article.append(node('small', 'Contains public sector information licensed under the Open Government Licence v3.0.'))
+  evidence(article, item, fixture, trade)
   return article
 }
 

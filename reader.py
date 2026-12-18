@@ -4,6 +4,7 @@ from pathlib import Path
 
 import intake
 import assets
+import stories
 
 ROOT = Path(__file__).parent
 PAGES = {
@@ -33,6 +34,10 @@ def edition(path: Path, image=None):
                                                 (row["url"], rid)).fetchone()))
             if "story" in row:
                 card["event"] = row["story"]["event"]
+                refs = stories.documents(row)
+                if refs:
+                    card["documents"] = [{k: ref[k] for k in ("issuer", "url", "date", "kind")}
+                                         for ref in refs]
             if "fact" in row:
                 card["metric"] = row["fact"]["metric"]
                 card["period"] = row["fact"]["period"]
