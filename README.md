@@ -343,7 +343,10 @@ decode errors) and its [NumPy dependency](https://pypi.org/project/numpy/2.5.5/)
 Recheck [simplejpeg](https://github.com/jfolz/simplejpeg/security/advisories),
 [NumPy](https://github.com/numpy/numpy/security/advisories) and
 [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo/security/advisories)
-before updating. Published advisories may omit bundled native issues.
+before updating. The pinned CPython 3.12 Linux x86-64 simplejpeg extension
+embeds the string `libjpeg-turbo version 3.2.1 (build 20261120)` (inspect
+`strings` output on `simplejpeg/_jpeg*.so`). This identifies the reported
+build without independently attesting its source. Published advisories may omit bundled native issues.
 
 Only pilot GET requests to `/media/<sha256>` can retrieve selected images.
 Each request rechecks the current edition, association, expiry and integrity.

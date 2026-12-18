@@ -61,6 +61,62 @@ class JpegTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             assets.convert(jpeg(121), "half")
 
+    def test_linux_seccomp(self):
+        # Never install a persistent kernel filter in the test runner.
+        probe = """
+import errno, os, runpy, socket, sys
+restrict = runpy.run_path(sys.argv[1])["restrict"]
+
+def open_file():
+    with open(sys.argv[2], "rb"):
+        pass
+
+def create_socket():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM):
+        pass
+
+def fork():
+    pid = os.fork()
+    if not pid:
+        os._exit(0)
+    os.waitpid(pid, 0)
+
+operations = (open_file, create_socket, fork)
+for operation in operations:
+    operation()
+restrict()
+for operation in operations:
+    try:
+        operation()
+    except PermissionError as error:
+        if error.errno != errno.EPERM:
+            raise
+    else:
+        raise AssertionError(operation.__name__)
+"""
+        worker = Path(assets.__file__).with_name("jpeg_worker.py")
+        with tempfile.NamedTemporaryFile() as empty:
+            subprocess.run([sys.executable, "-I", "-B", "-c", probe, worker, empty.name],
+                           check=True, timeout=5)
+
+    def test_missing_seccomp_rejects_valid_input(self):
+        # Exercise the worker entry point with only library loading disrupted.
+        probe = """
+import ctypes, runpy, sys
+from unittest.mock import patch
+worker = sys.argv.pop(1)
+with patch.object(ctypes, "CDLL", side_effect=OSError("missing seccomp")):
+    runpy.run_path(worker, run_name="__main__")
+"""
+        worker = Path(assets.__file__).with_name("jpeg_worker.py")
+        result = subprocess.run([sys.executable, "-I", "-B", "-c", probe, worker, "full"],
+                                env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+                                input=jpeg(), capture_output=True, timeout=5)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"OSError: missing seccomp", result.stderr)
+        self.assertIn(b"libseccomp.so.2", result.stderr)
+        self.assertEqual(result.stdout, b"")
+
     def test_worker_failure(self):
         with patch("assets.subprocess.run", side_effect=subprocess.TimeoutExpired("worker", 5)):
             with self.assertRaises(ValueError):
