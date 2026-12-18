@@ -135,8 +135,21 @@ def fingerprint(row):
     return hashlib.sha256(json.dumps(version, sort_keys=True).encode()).hexdigest()
 
 
+def check_original_date(db, row):
+    if row["provider"] == "fixture":
+        return
+    first = db.execute("SELECT payload FROM record WHERE url=? ORDER BY id LIMIT 1",
+                       (row["url"],)).fetchone()
+    # The original can be expired. Read its date without requiring current eligibility.
+    if first:
+        original = json.loads(first[0], object_pairs_hook=unique)
+        if not isinstance(original, dict) or original.get("published") != row["published"]:
+            raise ValueError("original publication date changed")
+
+
 def stage(db, raw):
     row = validate(raw)
+    check_original_date(db, row)
     payload = json.dumps(row, sort_keys=True, ensure_ascii=False)
     digest = fingerprint(row)
     prior = db.execute("SELECT id FROM record WHERE digest=?", (digest,)).fetchone()
@@ -163,6 +176,7 @@ def check(db, rid, action):
     if latest(db, url) != (rid, stamp, action):
         raise ValueError("stale decision")
     row = validate(payload.encode())
+    check_original_date(db, row)
     if (row["url"] != url or row["captured"] != stamp
             or fingerprint(row) != digest):
         raise ValueError("provenance")
@@ -234,6 +248,8 @@ def main():
         row = validate(sys.stdin.buffer.read(LIMIT + 1))
         if "fact" not in row:
             raise ValueError("context only")
+        with database(args.path, readonly=True) as db:
+            check_original_date(db, row)
         print("Mechanical checks passed. Human evidence and translation review required.")
         return
     result = None

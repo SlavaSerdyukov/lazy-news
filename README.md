@@ -419,7 +419,13 @@ Only low-risk, attributable estimates qualify. Enter an exact primary
 locator and review both translations against the original before approval.
 
 Run `python3 intake.py "$db" check < "$record"` before stage. This reads
-one bounded JSON object without opening the database. It neither approves
+one bounded JSON object and checks history in the initialized database read-only.
+The first staged publication date for each real URL is immutable, including
+quarter-based housing URLs. A fresh review cannot reset the original date.
+If the original date was wrong, withdraw the
+latest revision immediately, preserve history and quarantine that URL.
+Do not rewrite it or create a new database to bypass this restriction.
+Rejecting an attempted change does not withdraw a previous approval. It neither approves
 nor verifies truth. Stage, inspect, approve and select as below. Approval
 is the operator's human evidence, rights and bilingual review decision.
 Check population, rounding, exclusions, period, revisions and any material
