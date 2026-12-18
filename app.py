@@ -1,5 +1,6 @@
 """Offline demo. No general file serving or remote data."""
 import argparse
+import logging
 import re
 import sqlite3
 from functools import partial
@@ -81,10 +82,12 @@ HEADERS = [
 ]
 
 
-def application(env, start_response, database=None, pilot=None):
+def application(env, start_response, database=None, pilot=None, rehearsal=False):
     pages = PAGES
     if pilot is not None:
         import reader
+        import operations
+        mode = "rehearsal" if rehearsal else "pilot"
         pages = reader.PAGES
     path = env["PATH_INFO"]
     if env["QUERY_STRING"]:
@@ -96,17 +99,24 @@ def application(env, start_response, database=None, pilot=None):
         status = 405
     elif env.get("CONTENT_LENGTH") not in (None, "", "0"):
         status = 400
+    elif pilot is not None and path == "/healthz":
+        pass
+    elif pilot is not None and path == "/readyz":
+        try:
+            reader.edition(pilot, mode=mode)
+        except operations.ERRORS:
+            status = 503
     elif pilot is not None and re.fullmatch(r"/media/[0-9a-f]{64}", path):
         try:
-            body = reader.edition(pilot, image=path[7:])
+            body = reader.edition(pilot, image=path[7:], mode=mode)
             mime = "image/png"
-        except (ValueError, OSError, sqlite3.Error, OverflowError, RecursionError):
+        except operations.ERRORS:
             status = 404
     elif pilot is not None and path == "/api/pilot":
         try:
-            body = json.dumps(reader.edition(pilot), allow_nan=False).encode()
+            body = json.dumps(reader.edition(pilot, mode=mode), allow_nan=False).encode()
             mime = "application/json"
-        except (ValueError, OSError, sqlite3.Error, OverflowError, RecursionError):
+        except operations.ERRORS:
             status = 503
     elif pilot is None and path == "/api/selected" and database is not None:
         from editorial import selected
@@ -128,10 +138,10 @@ def application(env, start_response, database=None, pilot=None):
     return [body]
 
 
-def server(port: int = 8080, database: Path | None = None, *, pilot: Path | None = None):
+def server(port: int = 8080, database: Path | None = None, *, pilot: Path | None = None, rehearsal=False):
     return create_server(
-        partial(application, database=database, pilot=pilot), host="127.0.0.1", port=port, threads=4,
-        connection_limit=64, channel_timeout=15, max_request_header_size=8192,
+        partial(application, database=database, pilot=pilot, rehearsal=rehearsal), host="127.0.0.1", port=port, threads=4,
+        backlog=32, connection_limit=32, channel_timeout=15, cleanup_interval=5, max_request_header_size=8192,
         max_request_body_size=1024, expose_tracebacks=False,
     )
 
@@ -141,5 +151,23 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--synthetic-db", type=Path)
     mode.add_argument("--pilot-db", type=Path)
+    mode.add_argument("--rehearsal-db", type=Path)
+    parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
-    server(database=args.synthetic_db, pilot=args.pilot_db).run()
+    if not 0 <= args.port <= 65535:
+        parser.error("invalid port")
+    logging.disable(logging.CRITICAL)
+    if args.pilot_db:
+        import operations
+        import reader
+        try:
+            reader.edition(args.pilot_db, mode="pilot", full=True)
+        except operations.ERRORS:
+            raise SystemExit("Pilot unavailable")
+    try:
+        httpd = server(args.port, database=args.synthetic_db, pilot=args.pilot_db or args.rehearsal_db,
+                       rehearsal=args.rehearsal_db is not None)
+        print(f"http://127.0.0.1:{httpd.effective_port}/", flush=True)
+        httpd.run()
+    except OSError:
+        raise SystemExit("Loopback unavailable")

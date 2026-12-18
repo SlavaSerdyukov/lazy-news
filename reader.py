@@ -5,6 +5,7 @@ from pathlib import Path
 import intake
 import assets
 import stories
+import operations
 
 ROOT = Path(__file__).parent
 PAGES = {
@@ -14,9 +15,15 @@ PAGES = {
 }
 
 
-def edition(path: Path, image=None):
+def edition(path: Path, image=None, *, mode=None, full=False):
     with intake.database(path, readonly=True) as db:
         snapshot, ids = intake.preview(db, include_ids=True)
+        if mode == "pilot":
+            operations.require_signoff(db, snapshot, ids, full)
+        elif mode == "rehearsal" and not snapshot["synthetic"]:
+            raise ValueError("fixture required")
+        elif mode not in (None, "rehearsal"):
+            raise ValueError("mode")
         day, = db.execute("SELECT date(at_utc) FROM edition WHERE id=?",
                           (snapshot["edition"],)).fetchone()
         rows = snapshot["records"]
