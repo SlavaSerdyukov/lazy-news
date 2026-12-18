@@ -71,6 +71,7 @@ class ReaderTests(unittest.TestCase):
         card, = data["cards"]
         self.assertEqual(card, dict(ru=row["ru"], en=row["en"], credit=row["credit"],
                                     author=row["author"], published=row["published"],
+                                    verified=row["reviewed"][:10], status="reported", updated=False,
                                     source=row["url"], license=row["license"], assisted=True))
         with intake.database(self.path) as db:
             intake.decide(db, 1, "revoke")

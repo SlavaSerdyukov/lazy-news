@@ -103,7 +103,7 @@ FIELDS = set("original_sha256 article page creator credit policy license reviewe
 
 
 def review(raw, row):
-    if len(raw) > 4096:
+    if row["provider"] not in ("fixture", "eso") or len(raw) > 4096:
         raise ValueError("metadata limit")
     m = json.loads(raw.decode(), object_pairs_hook=intake.unique)
     if (type(m) is not dict or m.keys() != FIELDS or any(

@@ -28,6 +28,9 @@ def edition(path: Path, image=None):
                       source=r["url"], license=r["license"], author=r["author"],
                       credit=r["credit"], assisted=r["ai"] != "none") for r in rows]
         for rid, row, card in zip(ids, rows, cards, strict=True):
+            card.update(verified=row["reviewed"][:10], status=row.get("status", "reported"),
+                        updated=bool(db.execute("SELECT 1 FROM record WHERE url=? AND id<?",
+                                                (row["url"], rid)).fetchone()))
             result = assets.attachment(db, rid, row, image)
             if result:
                 info, png, end = result

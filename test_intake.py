@@ -61,6 +61,44 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 intake.validate(raw(url=url, **fields))
 
+    def test_multi_source(self):
+        import reader
+
+        with intake.database(self.path) as db:
+            for provider, status, suffix in (("fed", "reported", "20310101a.htm"),
+                                             ("bls", "estimate", "01012031.htm")):
+                prefix, _, credit, policy = intake.PUBLIC_FACTS[provider]
+                fields = dict(provider=provider, status=status, item=SAMPLE["published"],
+                              url=prefix + suffix, credit=credit, author=credit,
+                              license=policy, policy=policy)
+                for change in (dict(status="disputed"), dict(item="2031-01-02"),
+                               dict(license="unknown"), dict(url=prefix + suffix + "?redirect")):
+                    with self.assertRaises(ValueError):
+                        intake.validate(raw(**(fields | change)))
+                intake.decide(db, intake.stage(db, raw(**fields)), "approve")
+            intake.decide(db, intake.stage(db, raw()), "approve")
+            with self.assertRaises(ValueError):
+                intake.select(db, 0, [1, 3])
+            intake.select(db, 0, [1, 2])
+            db.execute("UPDATE edition SET at_utc=?", (CLOCK.isoformat(),))
+        cards = reader.edition(self.path)["cards"]
+        self.assertEqual([c["status"] for c in cards], ["reported", "estimate"])
+        with intake.database(self.path) as db:
+            corrected = intake.stage(db, raw(**fields, captured="2031-01-02T11:01:00Z",
+                                             reviewed="2031-01-02T11:02:00Z",
+                                             en="Fiction. One moon rose.", ru="Вымысел. Взошла одна луна."))
+        with self.assertRaises(ValueError):
+            reader.edition(self.path)
+        with intake.database(self.path) as db:
+            intake.decide(db, corrected, "approve")
+            intake.select(db, 1, [1, corrected])
+            db.execute("UPDATE edition SET at_utc=?", (CLOCK.isoformat(),))
+        self.assertTrue(reader.edition(self.path)["cards"][1]["updated"])
+        with intake.database(self.path) as db:
+            intake.decide(db, 1, "revoke")
+        with self.assertRaises(ValueError):
+            reader.edition(self.path)
+
     def test_correction_no_fallback(self):
         with intake.database(self.path) as db:
             rid = intake.stage(db, raw())
