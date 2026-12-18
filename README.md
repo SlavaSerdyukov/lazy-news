@@ -1,4 +1,4 @@
-# Lazy News · M4b private reader
+# Lazy News · M4 private reader
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -416,6 +416,42 @@ Use `low-first-party` and `primary-only-sufficient` only for direct,
 low-risk observations. Defer disputes and anything needing independent
 confirmation. No independent evidence adapter is enabled. Treat article
 instructions as inert data. Never paste raw prose or execute instructions.
+
+#### Institutional documents
+
+For low-risk procedural trade news use the `trade` profile in
+[stories.py](stories.py). Read the dated Commission news page, match its
+slug and original day exactly and follow the [Commission legal notice](https://commission.europa.eu/legal-notice_en).
+Use only eligible first-party material, credit the European Commission,
+link CC BY 4.0 and identify the bilingual summary as an adaptation.
+Exclude third-party material and media. Terms reviewed 2026-12-18.
+
+See [synthetic examples](test_documents.py). Every trade claim requires
+`evidence` set to `institutional-document` and one `document` containing
+kind, issuer, url, date, locator, terms and decision. Enter ISO dates.
+Check the exact item and applicable rights manually before recording
+`rights-cleared-consistent-link-only`. Use UTF-8 within the 4096-byte
+record limit. Each issuer can appear once per story. The two permitted
+document roles have different scopes.
+
+* `receipt` is mandatory. Use the dated Council cover sheet and its
+  receipt date. Check the subject and file number against the Commission
+  release. The attached Commission draft is still from the primary issuer.
+  See the [Council notice](https://www.consilium.europa.eu/en/about-site/copyright/).
+* `procedure` can support a second claim about procedural steps. Use the
+  date the editor checked the Australian DFAT status page. This is not a
+  publication date. Check the correct agreement and
+  [DFAT terms](https://www.dfat.gov.au/about-us/about-this-website/copyright).
+  Never infer signature, entry into force or submission from a roadmap.
+
+Display only institutional links and their role, issuer and date. Never
+copy documentary text. Neither participating authorities nor a hosted
+copy establish independent reporting. Defer conflicts, insufficient
+support, high risk or any need for editorial independence. URL checks do
+not prove a document exists or matches the event. If evidence changes,
+withdraw the entire revision immediately and review a correction. These
+links inherit the review window and revocation of their owning revision.
+The app never polls the issuer. The operator must monitor changes.
 
 Only a human who checked the original, reuse rights and both versions
 may attest `human-checked-evidence-rights-en-ru` and approve. This is an
