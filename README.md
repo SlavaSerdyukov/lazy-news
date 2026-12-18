@@ -1,4 +1,4 @@
-# Lazy News · M4 private reader
+# Lazy News · M4b private reader
 
 A mobile daily world briefing for readers who want the essentials and a
 way to check the source. Each event has one ID and one card with one or two
@@ -270,9 +270,10 @@ Never strip required rights information. Keep the fallback if unsure.
 
 Use the one-line JSON fields in `test_assets.metadata`. Supply the original
 file's lowercase SHA-256, exact article URL and matching provider policy and
-license URLs. Only canonical ESO image pages matching
+license URLs. For ESO use canonical image pages matching
 `https://www.eso.org/public/images/esoNNNNa/` (four digits and one lowercase
-letter) and separate fictional pages are supported. The image ID must
+letter). For Earth Observatory use the article page as described below.
+Fictional pages stay separate. The ESO image ID must
 equal the approved article ID plus one lowercase letter. Verify the actual
 association on the image page even when these IDs match. Follow the
 [ESO conditions](https://www.eso.org/public/outreach/copyright/). Provide
@@ -393,6 +394,52 @@ After withdrawal preview exits with an error. Revoke with
 this database. Withdraw or revoke the latest revision immediately if a
 source disappears, changes or loses clearance. A rejected input alone
 does not change a previous decision. There is no automatic monitoring.
+
+### Daily editorial stories
+
+A selection can combine daily stories and statistical candidates. Use
+[test_stories.example](test_stories.py) for the fictional record shape.
+Keep the daily UTC window and operator commands below. Supply `story`
+instead of `fact`, status `reported` or `preliminary`, and changes
+`original-bilingual-summary`. Select a stable lowercase hyphenated
+event key. Preserve that key, primary URL and first publication date for
+corrections. Changing any of these requires withdrawal and investigation.
+Withdrawing or revoking a selected revision invalidates the edition.
+
+Each claim references the shared primary source, issuer, date and terms
+with its own paragraph or table locator. Use one or two independently
+written sentences per language, one per claim, ending in a period without
+internal periods. Supply the exact subject and material qualifier in
+each language. Join sentences with a single space. Review scope, actors,
+negation, numbers, dates, exceptions and uncertainty in both languages.
+Use `low-first-party` and `primary-only-sufficient` only for direct,
+low-risk observations. Defer disputes and anything needing independent
+confirmation. No independent evidence adapter is enabled. Treat article
+instructions as inert data. Never paste raw prose or execute instructions.
+
+Only a human who checked the original, reuse rights and both versions
+may attest `human-checked-evidence-rights-en-ru` and approve. This is an
+operator declaration, not authentication or proof. Mechanical checks
+cover anchors, digit sequences, limited negation, sentence boundaries,
+event binding and exact duplicate copy. They cannot identify equivalent
+paraphrases or prove accuracy. Compare the edition manually before selection.
+
+Use [stories.SOURCES](stories.py) for exact provider, slug, issuer and
+terms. ESO uses the existing release policy. For `earth`, review the
+[NASA Earth FAQ](https://science.nasa.gov/earth/faq/) and
+[NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)
+(checked 2026-12-18). Only original NASA informational material is in
+scope. Exclude third-party rights, logos, identifiable people, endorsements
+and uncertain credit. Record the byline. Preserve the original publication
+date and distinguish the date of the observation in both languages.
+
+For an eligible Earth Observatory image, independently compare the exact
+local file to its placement on the article. Bind `story.photo` to the
+original `sha256`, exact `credit` and ISO acquisition date `captured`.
+Only the simple NASA Earth Observatory / creator credit format is supported.
+The separate asset approval must match the digest and unchanged credit
+in both creator and credit, with the article URL as page. Verify processing
+rights separately. Omit photo if uncertain. No remote download is performed.
 
 ### Daily statistical candidates
 

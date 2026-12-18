@@ -22,13 +22,16 @@ function link(label, url) {
   return el
 }
 
+const earth = /^https:\/\/science\.nasa\.gov\/earth\/earth-observatory\/[a-z0-9]+(?:-[a-z0-9]+)+\/$/
+
 function attachImage(figure, item, fixture) {
   const image = item.image
   if (!image) return
+  const nasa = !fixture && earth.test(item.source)
   const pattern = fixture ? /^https:\/\/fixture\.invalid\/images\/(demo[0-9]{4})[a-z]\/$/
     : /^https:\/\/www\.eso\.org\/public\/images\/(eso[0-9]{4})[a-z]\/$/
   if (typeof image.id !== 'string' || !/^[a-f0-9]{64}$/.test(image.id) ||
-      typeof image.page !== 'string' || pattern.exec(image.page)?.[1] !== item.source.split('/').at(-2) ||
+      typeof image.page !== 'string' || (nasa ? image.page !== item.source : pattern.exec(image.page)?.[1] !== item.source.split('/').at(-2)) ||
       !Number.isInteger(image.lifetime) || image.lifetime > 86400000 ||
       ![image.creator, image.credit, image.alt_ru, image.alt_en].every(v => typeof v === 'string' && v.trim())) return
 
@@ -38,12 +41,13 @@ function attachImage(figure, item, fixture) {
   const caption = document.createElement('figcaption')
   caption.append(node('b', image.credit))
   if (image.creator !== image.credit) caption.append(node('small', image.creator))
+  if (nasa) caption.append(node('small', (ru ? 'Дата съёмки ' : 'Acquired ') + image.captured))
   const format = image.jpeg ? 'JPEG → PNG' : 'PNG'
   const resize = image.jpeg === 'half' ? (ru ? ' · уменьшено вдвое' : ' · half size') : ''
   const details = format + resize + (ru ? ' · без обрезки · метаданные удалены'
     : ' · uncropped · metadata removed')
   caption.append(node('small', details), link(ru ? 'Изображение' : 'Image', image.page),
-    link(fixture ? (ru ? 'Тестовая лицензия' : 'Test license') : 'CC BY 4.0', item.license))
+    link(fixture ? (ru ? 'Тестовая лицензия' : 'Test license') : nasa ? 'NASA media terms' : 'CC BY 4.0', item.license))
   const until = loadedAt + image.lifetime
   photo.onload = () => {
     if (performance.now() < until && figure.isConnected) figure.replaceChildren(photo, caption)
@@ -64,7 +68,11 @@ function card(item, fixture) {
   const uk = /^https:\/\/www\.gov\.uk\/government\/statistics\/((?:energy-trends-and-prices-statistical-release-[0-9]{1,2}-[a-z]+|housing-supply-indicators-of-new-supply-england-[a-z]+-to-[a-z]+)-[0-9]{4})\/\1$/
   const daily = !fixture && (canada.test(item.source) || uk.test(item.source))
   const facts = !fixture && (fed.test(item.source) || bls.test(item.source))
-  if (daily) {
+  const nasa = !fixture && earth.test(item.source)
+  if (nasa) {
+    source = earth
+    license = 'https://www.nasa.gov/nasa-brand-center/images-and-media/'
+  } else if (daily) {
     source = canada.test(item.source) ? canada : uk
     license = source === canada ? 'https://www.statcan.gc.ca/en/terms-conditions/open-licence'
       : 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'
@@ -80,7 +88,7 @@ function card(item, fixture) {
   }
   const article = document.createElement('article')
   const art = node('div', '')
-  art.className = 'sky'
+  art.className = daily || item.event ? 'neutral' : 'sky'
   art.setAttribute('aria-hidden', 'true')
   const figure = document.createElement('figure')
   figure.append(art, node('figcaption', ru ? 'Иллюстрация · не фото события'
@@ -88,11 +96,12 @@ function card(item, fixture) {
   if (!facts && !daily) attachImage(figure, item, fixture)
   const date = node('time', (ru ? 'Опубликовано ' : 'Published ') + item.published)
   date.dateTime = item.published
-  const changes = item.metric ? (ru ? 'Редакционная сводка по данным источника' : 'Original summary of source data') : ru ? 'Сокращено и переведено' : 'Abridged and translated'
+  const changes = item.metric || item.event ? (ru ? 'Редакционная сводка по данным источника' : 'Original summary of source data') : ru ? 'Сокращено и переведено' : 'Abridged and translated'
   const ai = ru ? ' · С помощью ИИ' : ' · AI-assisted'
   const by = item.author === item.credit ? item.credit : item.credit + ' · ' + item.author
   const links = document.createElement('nav')
   let terms = 'CC BY 4.0'
+  if (nasa) terms = 'NASA media terms'
   if (fixture) terms = ru ? 'Тестовая лицензия' : 'Test license'
   if (facts) terms = ru ? 'Условия' : 'Terms'
   if (daily) terms = source === canada ? 'Statistics Canada Open Licence' : 'OGL v3.0'
@@ -104,7 +113,7 @@ function card(item, fixture) {
   const checked = node('small', (ru ? 'Источник проверен ' : 'Source checked ') + item.verified + ' · ' + status + update)
   article.append(figure, node('strong', by), date, checked, node('p', ru ? item.ru : item.en),
     node('small', changes + (item.assisted ? ai : '')), links)
-  if (!daily && !fixture) article.prepend(node('strong', ru ? 'Контекст · не новость дня' : 'Context · not daily news'))
+  if (!daily && !fixture && !item.event) article.prepend(node('strong', ru ? 'Контекст · не новость дня' : 'Context · not daily news'))
   if (daily && source === canada) {
     const title = item.metric === 'prices' ? 'Industrial product and raw materials price indexes'
       : "Canada’s international transactions in securities"
