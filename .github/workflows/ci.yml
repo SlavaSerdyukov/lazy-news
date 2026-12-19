@@ -20,7 +20,7 @@ jobs:
       - run: |
           .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements.txt
           .venv/bin/python prerequisites.py
-          .venv/bin/python -m unittest -v test_app test_reader test_operations test_packet test_facts
+          .venv/bin/python -m unittest -v test_app test_reader test_operations test_packet test_facts test_handoff
           .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-jpeg.txt
           .venv/bin/python prerequisites.py --jpeg
       - run: .venv/bin/python -m pip check
