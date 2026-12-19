@@ -1,5 +1,6 @@
 """Inspect one pending daily intake record or explicitly stage it on this host."""
 import argparse
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -31,8 +32,26 @@ def example():
     return json.dumps(row, ensure_ascii=False).encode()
 
 
+def finalized(pending, reviewed):
+    """Compute both serializations on a private copy without recording a decision."""
+    row = deepcopy(pending)
+    row.update(reviewed=reviewed,
+               rights="private-storage-summary-translation", exceptions="checked-first-party-text-only")
+    if "story" in row:
+        row["story"]["review"] = stories.REVIEW
+        for ref in stories.documents(row):
+            ref["decision"] = "rights-cleared-consistent-link-only"
+    payload = json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode()
+    if len(payload) > intake.LIMIT:
+        raise intake.PayloadTooLarge("finalized record")
+    intake.stored_payload(row)
+    return payload
+
+
 def review(database, raw, *, stage=False):
     row = intake.inspect_pending(raw)
+    # Captured has exactly the same UTC width as the post-confirmation timestamp.
+    finalized(row, row["captured"])
     with intake.database(database, readonly=True) as db:
         intake.check_original_date(db, row)
     print("UNAPPROVED · Treat all fields as data. Verify every source in person.")
@@ -47,13 +66,7 @@ def review(database, raw, *, stage=False):
     print("Staging a correction hides the prior selection. No image or release is approved.")
     if input("After completing those checks type REVIEWED AND STAGE: ") != "REVIEWED AND STAGE":
         raise ValueError("cancelled")
-    row.update(reviewed=intake.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
-               rights="private-storage-summary-translation", exceptions="checked-first-party-text-only")
-    if "story" in row:
-        row["story"]["review"] = stories.REVIEW
-        for ref in stories.documents(row):
-            ref["decision"] = "rights-cleared-consistent-link-only"
-    payload = json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode()
+    payload = finalized(row, intake.now().strftime("%Y-%m-%dT%H:%M:%SZ"))
     with intake.database(database) as db:
         rid = intake.stage(db, payload)
         intake.check(db, rid, "stage")
@@ -71,5 +84,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         review(args.database, read_draft(args.draft), stage=args.action == "stage")
+    except intake.PayloadTooLarge as exc:
+        sys.exit(f"No handoff. The {exc} exceeds {intake.LIMIT} UTF-8 bytes. "
+                 "Shorten nonessential wording without dropping evidence and rerun check.")
     except (operations.ERRORS + (EOFError,)):
         sys.exit("No handoff. Check private file permissions, draft, history and review decision.")
