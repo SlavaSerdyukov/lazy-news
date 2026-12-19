@@ -27,6 +27,83 @@ on Linux. It does not import native JPEG packages. Linux x86-64 tested.
 macOS and ARM are intended targets, still unverified. If host or UID
 differs, stop and arrange a reviewed handoff on the authoritative host.
 
+## Try the handoff without writing JSON
+
+After setup, run these commands from the checkout. This uses a fresh
+fictional record and a temporary owner-only database. No real material
+or credentials are needed. The check opens the database read-only.
+
+```sh
+umask 077
+demo=$(mktemp -d)
+.reader/bin/python intake.py "$demo/demo.sqlite3" init
+.reader/bin/python handoff.py --example > "$demo/example.json"
+.reader/bin/python handoff.py "$demo/demo.sqlite3" check "$demo/example.json"
+```
+
+Expect UNAPPROVED and no database changes. To see a separately approved
+fictional PNG, run `sh reader.sh`. This uses only built-in fiction in a
+different disposable database. The image expires after five minutes.
+Stop with Ctrl+C. Never use the example as a real review.
+
+## Review an operator-prepared file on this machine
+
+For an agreed session the preparer supplies one private unsigned intake
+file per event. Slava need not edit JSON. Use the existing daily intake
+schema, omit `reviewed`, set `rights`, `exceptions`, story `review` and
+each document `decision` to `pending` where applicable. Preserve the
+original capture instant, publication date, evidence and actual AI
+disclosure. Limit each to 4096 UTF-8 bytes including whitespace.
+The text packet below is only a reading aid. Neither it nor a signed
+database is an import file.
+
+Use one trusted host and account throughout. Initialize only for the
+first session. Never replace history to resolve a conflict.
+
+```sh
+umask 077
+dir="$HOME/.local/share/lazy-news"
+mkdir -p "$dir"
+db="$dir/pilot.sqlite3"
+draft="$dir/event.json"
+.reader/bin/python intake.py "$db" init
+.reader/bin/python handoff.py "$db" check "$draft"
+```
+
+Use an owner-only directory (0700) and a regular owner-only draft (0600).
+Review every field against the originals, including EN/RU equivalence,
+uncertainty, rights, publication and capture chronology, risk and conflicts.
+Return any problem to the preparer. Run the following command to stage a reviewed record.
+
+```sh
+.reader/bin/python handoff.py "$db" stage "$draft"
+```
+
+Read the displayed record again. Type the requested confirmation only
+after genuine review. No piped acceptance. The command stamps local review
+time, validates again and stages the displayed bytes with local declarations.
+A correction hides the previous edition. It cannot approve or select.
+Record the returned revision number. Repeat per event.
+
+Only after a separate editorial decision use these commands with the actual
+revision and current edition numbers. This example assumes revision 1 and
+no prior selection. For a real PNG, an editor must separately review and
+approve the matching local asset using the [image protocol](README.md#optional-local-images)
+before selection. Otherwise leave the fallback. Never import a signed
+database. Native JPEG approval still requires the Linux editor.
+
+```sh
+.reader/bin/python intake.py "$db" approve 1
+.reader/bin/python intake.py "$db" select 0 1
+```
+
+Continue with **Real edition** below, replacing `.venv/bin/python` with
+`.reader/bin/python` for the portable path. Preview, fingerprint, explicit
+local human sign-off and preflight remain mandatory. Before sign-off
+`sh reader.sh pilot "$db"` should refuse startup. Run it again after
+preflight to open the reader. This workflow does not authenticate the
+person at the terminal. A Mac operator must have a valid local edition.
+
 ## Full Linux editor build and rehearsal
 
 From the reviewed checkout on CPython 3.12.16, SQLite 3.38+ with JSON,

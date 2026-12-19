@@ -39,9 +39,22 @@ def now():
 
 
 def validate(raw: bytes):
+    return _validate(raw, pending=False)
+
+
+def inspect_pending(raw: bytes):
+    return _validate(raw, pending=True)
+
+
+def _validate(raw, *, pending):
     if len(raw) > LIMIT:
         raise ValueError("size")
     row = json.loads(raw.decode(), object_pairs_hook=unique)
+    if pending:
+        if type(row) is not dict or "reviewed" in row or not ({"story", "fact"} & row.keys()):
+            raise ValueError("unsigned daily draft required")
+        # Temporary clock for date checks only. Never persist a preview.
+        row["reviewed"] = now().strftime("%Y-%m-%dT%H:%M:%SZ")
     narrative = type(row) is dict and "story" in row
     story = row.pop("story") if narrative else None
     structured = type(row) is dict and "fact" in row
@@ -56,7 +69,7 @@ def validate(raw: bytes):
     if narrative:
         if structured or row["changes"] != "original-bilingual-summary":
             raise ValueError("story format")
-        expected, credit, policy, license_url = stories.check(row, story, now().date())
+        expected, credit, policy, license_url = stories.check(row, story, now().date(), pending=pending)
         row["story"] = story
     elif structured:
         expected, credit, policy, license_url = facts.check(row, fact, now().date())
@@ -77,8 +90,8 @@ def validate(raw: bytes):
         expected = prefix + row["item"] + "/"
     if (row["url"] != expected
             or row["credit"] != credit or row["policy"] != policy or row["license"] != license_url
-            or row["rights"] != "private-storage-summary-translation"
-            or row["exceptions"] != "checked-first-party-text-only"
+            or row["rights"] != ("pending" if pending else "private-storage-summary-translation")
+            or row["exceptions"] != ("pending" if pending else "checked-first-party-text-only")
             or row["images"] != "denied" or (not narrative and row["changes"] != "abridged-and-translated")
             or row["ai"] not in ("none", "AI-assisted summary and translation")):
         raise ValueError("scope")
@@ -90,6 +103,8 @@ def validate(raw: bytes):
         raise ValueError("dates")
     if not any("CYRILLIC" in unicodedata.name(c, "") and c.isalpha() for c in row["ru"]) or not re.search("[A-Za-z]", row["en"]):
         raise ValueError("languages")
+    if pending:
+        del row["reviewed"]
     return row
 
 

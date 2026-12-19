@@ -42,7 +42,7 @@ DOCUMENTS = {
 }
 
 
-def document(row, ref, seen):
+def document(row, ref, seen, pending=False):
     fields(ref, "kind issuer url date locator terms decision")
     kind = ref["kind"]
     if (kind not in DOCUMENTS or row["provider"] not in ("trade", "fixture")
@@ -53,7 +53,7 @@ def document(row, ref, seen):
     day = date.fromisoformat(ref["date"])
     if (not match or day.isoformat() != ref["date"] or issuer != ref["issuer"]
             or issuer == row["credit"] or issuer in seen or ref["terms"] != terms
-            or ref["decision"] != "rights-cleared-consistent-link-only"
+            or ref["decision"] != ("pending" if pending else "rights-cleared-consistent-link-only")
             or not row["published"] <= ref["date"] <= row["reviewed"][:10]
             or (kind == "receipt" and match[1] != ref["date"][:4])
             or (kind == "procedure" and ref["date"] != row["reviewed"][:10])):
@@ -66,7 +66,7 @@ def documents(row):
             if "document" in claim]
 
 
-def check(row, story, today):
+def check(row, story, today, *, pending=False):
     if type(story) is not dict or row["provider"] not in SOURCES:
         raise ValueError("story source")
     header = story.copy()
@@ -75,7 +75,7 @@ def check(row, story, today):
     fields(header, "event risk review")
     if (not re.fullmatch("[a-z0-9]+(?:-[a-z0-9]+)+", header["event"])
             or header["risk"] != "low-first-party"
-            or header["review"] != REVIEW
+            or header["review"] != ("pending" if pending else REVIEW)
             or row.get("status") not in ("reported", "preliminary")
             or not 0 <= (today - date.fromisoformat(row["published"])).days <= 1):
         raise ValueError("defer story")
@@ -90,7 +90,7 @@ def check(row, story, today):
             raise ValueError("claim")
         claim = original.copy()
         if claim.get("evidence") == "institutional-document":
-            document(row, claim.pop("document", None), seen)
+            document(row, claim.pop("document", None), seen, pending)
         elif row["provider"] == "trade" or claim.get("evidence") != "primary-only-sufficient":
             raise ValueError("defer unsupported claim")
         fields(claim, "subject_en subject_ru en ru qualifier_en qualifier_ru locator evidence")

@@ -25,7 +25,7 @@ test -x "$py" || { echo 'Run sh reader.sh setup first.' >&2; exit 1; }
 "$py" prerequisites.py
 case "${1:-rehearse}" in
     setup) exit 0 ;;
-    test) exec "$py" -m unittest -v test_app test_reader test_operations test_packet test_facts ;;
+    test) exec "$py" -m unittest -v test_app test_reader test_operations test_packet test_facts test_handoff ;;
     pilot) exec "$py" app.py --pilot-db "$2" ;;
     rehearse) exec "$py" rehearse.py ;;
 esac

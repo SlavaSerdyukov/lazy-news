@@ -16,7 +16,7 @@ independent corroboration. CSS supplies the illustrations.
 ## Portable fictional reader
 
 Run `sh reader.sh setup` once, then `sh reader.sh`. Use `sh reader.sh test`
-for the Waitress-only suite. See [platform limits and review](PILOT.md).
+for the Waitress-only suite. Try the [unsigned handoff](PILOT.md#try-the-handoff-without-writing-json) with a generated fixture. See [platform limits and review](PILOT.md).
 The full Linux ingest environment is separate.
 
 ## Run locally
