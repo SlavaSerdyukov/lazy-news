@@ -53,7 +53,10 @@ file per event. Slava need not edit JSON. Use the existing daily intake
 schema, omit `reviewed`, set `rights`, `exceptions`, story `review` and
 each document `decision` to `pending` where applicable. Preserve the
 original capture instant, publication date, evidence and actual AI
-disclosure. Limit each to 4096 UTF-8 bytes including whitespace.
+disclosure. The input, finalized declarations and stored JSON must each fit 4096
+UTF-8 bytes including whitespace. Run check before review. If the finalized
+or stored form is too large, ask the preparer to shorten nonessential wording.
+Removing input whitespace alone cannot shrink the stored form.
 The text packet below is only a reading aid. Neither it nor a signed
 database is an import file.
 

@@ -38,6 +38,10 @@ def now():
     return datetime.now(timezone.utc)
 
 
+class PayloadTooLarge(ValueError):
+    pass
+
+
 def validate(raw: bytes):
     return _validate(raw, pending=False)
 
@@ -48,7 +52,7 @@ def inspect_pending(raw: bytes):
 
 def _validate(raw, *, pending):
     if len(raw) > LIMIT:
-        raise ValueError("size")
+        raise PayloadTooLarge("input file")
     row = json.loads(raw.decode(), object_pairs_hook=unique)
     if pending:
         if type(row) is not dict or "reviewed" in row or not ({"story", "fact"} & row.keys()):
@@ -178,10 +182,17 @@ def check_original_date(db, row):
             raise ValueError("event identity changed")
 
 
+def stored_payload(row):
+    payload = json.dumps(row, sort_keys=True, ensure_ascii=False)
+    if len(payload.encode()) > LIMIT:
+        raise PayloadTooLarge("stored record")
+    return payload
+
+
 def stage(db, raw):
     row = validate(raw)
     check_original_date(db, row)
-    payload = json.dumps(row, sort_keys=True, ensure_ascii=False)
+    payload = stored_payload(row)
     digest = fingerprint(row)
     prior = db.execute("SELECT id FROM record WHERE digest=?", (digest,)).fetchone()
     if prior:
