@@ -4,8 +4,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lazy News · Pilot</title>
 <link rel="stylesheet" href="/style.css">
+<script defer src="/theme.js"></script>
 <script defer src="/pilot.js"></script>
-<header><strong>◒ Lazy News</strong><div><button lang="ru">RU</button><button lang="en">EN</button></div></header>
+<header><strong>◒ Lazy News</strong>
+<select id="theme" aria-label="Тема">
+  <option value="system">Системная</option>
+  <option value="light">Светлая</option>
+  <option value="dark">Тёмная</option>
+</select>
+<div><button lang="ru">RU</button><button lang="en">EN</button></div></header>
 <main class="pilot">
 <h1>Выпуск дня</h1>
 <aside role="status">Закрытый пилот · Ограниченный выбор источников</aside>

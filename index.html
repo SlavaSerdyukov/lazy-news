@@ -4,8 +4,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lazy News · Demo</title>
 <link rel="stylesheet" href="/style.css">
+<script defer src="/theme.js"></script>
 <script defer src="/feed.js"></script>
-<header><strong>◒ Lazy News</strong><div><button lang="ru">RU</button><button lang="en">EN</button></div></header>
+<header><strong>◒ Lazy News</strong>
+<select id="theme" aria-label="Тема">
+  <option value="system">Системная</option>
+  <option value="light">Светлая</option>
+  <option value="dark">Тёмная</option>
+</select>
+<div><button lang="ru">RU</button><button lang="en">EN</button></div></header>
 <main>
 <h1>Мир за день</h1>
 <aside role="status">Демо · Все события вымышлены</aside>

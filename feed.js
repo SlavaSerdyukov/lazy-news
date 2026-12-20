@@ -13,6 +13,7 @@ async function show(lang) {
   const request = ++version
   const ru = lang === 'ru'
   document.documentElement.lang = lang
+  localizeTheme(lang)
   buttons.forEach(b => b.setAttribute('aria-pressed', b.lang === lang))
   select('h1').textContent = ru ? 'Мир за день' : 'World briefing'
   select('aside').textContent = ru ? 'Демо · Все события вымышлены' : 'Demo · All events are fictional'

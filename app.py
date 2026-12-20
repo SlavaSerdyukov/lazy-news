@@ -65,6 +65,7 @@ def routes():
     root = Path(__file__).parent
     pages = {"/": ("text/html", (root / "index.html").read_bytes()),
              "/style.css": ("text/css", (root / "style.css").read_bytes()),
+             "/theme.js": ("text/javascript", (root / "theme.js").read_bytes()),
              "/feed.js": ("text/javascript", (root / "feed.js").read_bytes())}
     for lang in ("ru", "en"):
         data = edition(lang)
