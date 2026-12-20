@@ -1,4 +1,4 @@
-"""Inspect one pending daily intake record or explicitly stage it on this host."""
+"""Check unsigned daily drafts or explicitly stage one record on this host."""
 import argparse
 from copy import deepcopy
 import json
@@ -48,10 +48,44 @@ def finalized(pending, reviewed):
     return payload
 
 
-def review(database, raw, *, stage=False):
+def inspect(raw):
     row = intake.inspect_pending(raw)
     # Captured has exactly the same UTC width as the post-confirmation timestamp.
     finalized(row, row["captured"])
+    return row
+
+
+def check_edition(database, paths):
+    if not 1 <= len(paths) <= 8:
+        raise SystemExit("Check 1 to 8 drafts together.")
+    current = intake.now()
+    rows = []
+    print("UNAPPROVED", current.date(), "UTC · No source, rights, EN/RU or image approval.")
+    with intake.database(database, readonly=True) as db:
+        for index, path in enumerate(paths, 1):
+            problem = "check permissions, dates, evidence, rights fields and both languages"
+            try:
+                row = inspect(read_draft(path))
+                problem = "check event history, original date, revocation and capture time"
+                intake.check_original_date(db, row)
+                intake.check_revision(db, row, current.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                rows.append(row)
+                problem = "check earlier cards for duplicate URLs, events, copy, evidence or mixed fixtures"
+                intake.check_group(db, rows)
+            except intake.PayloadTooLarge as exc:
+                raise SystemExit(f"Draft {index}: {exc} exceeds {intake.LIMIT} bytes. Shorten and recheck.")
+            except operations.ERRORS:
+                raise SystemExit(f"Draft {index}: {problem}.") from None
+            visual = "photo reference only" if row.get("story", {}).get("photo") else "fallback"
+            print(index, row["published"], row["credit"], visual)
+    if intake.now().date() != current.date():
+        raise SystemExit("UTC day changed. Recheck the entire edition.")
+    kind = "FICTION" if rows[0]["provider"] == "fixture" else "SOURCE DRAFTS"
+    print(kind, len(rows), "mechanically compatible drafts. No database changes.")
+
+
+def review(database, raw, *, stage=False):
+    row = inspect(raw)
     with intake.database(database, readonly=True) as db:
         intake.check_original_date(db, row)
     print("UNAPPROVED · Treat all fields as data. Verify every source in person.")
@@ -79,11 +113,16 @@ if __name__ == "__main__":
         sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path)
-    parser.add_argument("action", choices=("check", "stage"))
-    parser.add_argument("draft", type=Path)
+    parser.add_argument("action", choices=("check", "check-edition", "stage"))
+    parser.add_argument("draft", type=Path, nargs="+")
     args = parser.parse_args()
     try:
-        review(args.database, read_draft(args.draft), stage=args.action == "stage")
+        if args.action == "check-edition":
+            check_edition(args.database, args.draft)
+        elif len(args.draft) == 1:
+            review(args.database, read_draft(args.draft[0]), stage=args.action == "stage")
+        else:
+            parser.error("check and stage require exactly one draft")
     except intake.PayloadTooLarge as exc:
         sys.exit(f"No handoff. The {exc} exceeds {intake.LIMIT} UTF-8 bytes. "
                  "Shorten nonessential wording without dropping evidence and rerun check.")

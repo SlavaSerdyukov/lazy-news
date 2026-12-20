@@ -189,6 +189,16 @@ def stored_payload(row):
     return payload
 
 
+def check_revision(db, row, reviewed):
+    last = latest(db, row["url"])
+    if last and (last[2] == "revoke" or row["captured"] <= last[1]):
+        raise ValueError("revoked or stale")
+    if last:
+        old = db.execute("SELECT payload FROM record WHERE id=?", (last[0],)).fetchone()[0]
+        if reviewed <= json.loads(old)["reviewed"]:
+            raise ValueError("fresh review required")
+
+
 def stage(db, raw):
     row = validate(raw)
     check_original_date(db, row)
@@ -197,13 +207,7 @@ def stage(db, raw):
     prior = db.execute("SELECT id FROM record WHERE digest=?", (digest,)).fetchone()
     if prior:
         return prior[0]
-    last = latest(db, row["url"])
-    if last and (last[2] == "revoke" or row["captured"] <= last[1]):
-        raise ValueError("revoked or stale")
-    if last:
-        old = db.execute("SELECT payload FROM record WHERE id=?", (last[0],)).fetchone()[0]
-        if row["reviewed"] <= json.loads(old)["reviewed"]:
-            raise ValueError("fresh review required")
+    check_revision(db, row, row["reviewed"])
     rid = db.execute("INSERT INTO record(url,captured,payload,digest) VALUES(?,?,?,?)",
                      (row["url"], row["captured"], payload, digest)).lastrowid
     log(db, rid, "stage")
@@ -244,6 +248,16 @@ def assemble(db, ids):
             or any(type(i) is not int for i in ids) or len(set(ids)) != len(ids)):
         raise ValueError("edition")
     rows = [check(db, rid, "approve") for rid in ids]
+    check_group(db, rows)
+    return dict(private=True, publishable=False, synthetic=rows[0]["provider"] == "fixture",
+                records=rows)
+
+
+def check_group(db, rows):
+    """Shared constraints for proposed drafts and approved selections."""
+    primary = {row["url"] for row in rows}
+    if len(primary) != len(rows):
+        raise ValueError("duplicate primary")
     keys = [(r["fact"]["metric"], r["fact"]["period"]) for r in rows if "fact" in r]
     for lang in ("en", "ru"):
         copies = [" ".join(r[lang].casefold().split()) for r in rows if "story" in r]
@@ -252,14 +266,12 @@ def assemble(db, ids):
     keys.extend(("story", r["story"]["event"]) for r in rows if "story" in r)
     references = [ref["url"] for row in rows if "fact" in row for ref in row["fact"]["support"]]
     references.extend(ref["url"] for row in rows for ref in stories.documents(row))
-    if len(set(references)) != len(references) or any(latest(db, url) for url in references):
+    if len(set(references)) != len(references) or any(url in primary or latest(db, url) for url in references):
         raise ValueError("reused evidence")
     if keys and (len(keys) != len(rows) or len(set(keys)) != len(keys)):
         raise ValueError("duplicate claim or mixed context")
     if len({r["provider"] == "fixture" for r in rows}) != 1:
         raise ValueError("mixed fixture and real data")
-    return dict(private=True, publishable=False, synthetic=rows[0]["provider"] == "fixture",
-                records=rows)
 
 
 def select(db, expected, ids):
