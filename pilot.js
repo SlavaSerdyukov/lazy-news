@@ -1,6 +1,8 @@
 const feed = document.querySelector('section')
 const end = document.querySelector('footer')
 const buttons = document.querySelectorAll('button')
+const days = document.documentElement.hasAttribute('data-fiction-days') ? node('div', '') : null
+let yesterday = false
 let ru = true
 let generation = 0
 let expiry
@@ -177,11 +179,12 @@ async function refresh() {
   if (document.hidden) return clearEdition()
   const start = performance.now()
   try {
-    const response = await fetch('/api/pilot', {cache: 'no-store', signal: AbortSignal.timeout(3000)})
+    const response = await fetch(yesterday ? '/api/yesterday' : '/api/pilot', {cache: 'no-store', signal: AbortSignal.timeout(3000)})
     if (!response.ok) throw Error()
     const data = await response.json()
     if (request !== generation) return
     const {date, synthetic, cards, ttl_ms: ttl} = data
+    if (days && synthetic !== true) throw Error()
     if (typeof synthetic !== 'boolean' || !Array.isArray(cards) || !cards.length || cards.length > 8 ||
         !Number.isInteger(ttl) || ttl < 1 || ttl > 6000 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error()
     loadedAt = start
@@ -197,6 +200,35 @@ async function refresh() {
   }
 }
 
+function labelDays() {
+  if (!days) return
+  days.setAttribute('aria-label', ru ? 'День выпуска · UTC' : 'Edition day · UTC')
+  const labels = ru ? ['Сегодня', 'Вчера'] : ['Today', 'Yesterday']
+  Array.from(days.children).forEach((button, i) => {
+    button.textContent = labels[i]
+    button.setAttribute('aria-pressed', String(i === Number(yesterday)))
+  })
+}
+
+if (days) {
+  days.className = 'days'
+  days.setAttribute('role', 'group')
+  for (const prior of [false, true]) {
+    const button = node('button', '')
+    button.onclick = () => {
+      if (yesterday === prior) return
+      yesterday = prior
+      clearEdition()
+      end.textContent = '…'
+      labelDays()
+      refresh()
+    }
+    days.append(button)
+  }
+  document.querySelector('aside').after(days)
+  end.setAttribute('role', 'status')
+}
+
 function language(lang) {
   ru = lang === 'ru'
   document.documentElement.lang = lang
@@ -206,6 +238,10 @@ function language(lang) {
   document.querySelector('aside').textContent = ru
     ? 'Закрытый пилот · Ограниченный выбор источников, без полного обзора мировых новостей'
     : 'Private pilot · Limited sources, not a complete world news roundup'
+  if (days) {
+    labelDays()
+    document.querySelector('aside').textContent = ru ? 'Вымысел · Учебные выпуски · UTC' : 'Fiction · Practice editions · UTC'
+  }
   if (snapshot && performance.now() < deadline) {
     render(snapshot)
   } else {

@@ -1,7 +1,7 @@
 """Start the disposable, explicitly fictional reader for a local walkthrough."""
 import argparse
-import subprocess
-import sys
+from datetime import date, timedelta
+import json
 import tempfile
 from pathlib import Path
 
@@ -10,6 +10,30 @@ if __name__ == "__main__":
     prerequisites.reader()
 
 from test_reader import fixture
+from test_stories import example
+import assets
+import intake
+import reader
+from app import run
+
+
+def make_yesterday(path):
+    # Only the fictional publication date is in the past. All guards use real time.
+    row = example(slug="demo0002")
+    row["published"] = (intake.now().date() - timedelta(days=1)).isoformat()
+    with intake.database(path, init=True) as db:
+        rid = intake.stage(db, json.dumps(row).encode())
+        intake.decide(db, rid, "approve")
+        intake.select(db, 0, [rid])
+
+
+def yesterday_edition(path):
+    data = reader.edition(path, mode="rehearsal")
+    card, = data["cards"]
+    prior = (date.fromisoformat(data["date"]) - timedelta(days=1)).isoformat()
+    if card["published"] != prior or "image" in card:
+        raise ValueError("expected yesterday's illustration-only fixture")
+    return dict(data, date=prior)
 
 
 if __name__ == "__main__":
@@ -21,15 +45,14 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "fiction.sqlite3"
         # Only the built-in fiction can enter this disposable rehearsal.
-        import assets
-        import intake
+        prior = Path(folder) / "prior.sqlite3"
+        make_yesterday(prior)
         from test_assets import metadata, png
         row = fixture(path)
         with intake.database(path) as db:
             assets.approve(db, 1, metadata(row), png())
         print("Fictional rehearsal only", flush=True)
         try:
-            sys.exit(subprocess.call([sys.executable, Path(__file__).with_name("app.py"),
-                                      "--rehearsal-db", path, "--port", port]))
+            run(int(port), pilot=path, rehearsal=True, yesterday=lambda: yesterday_edition(prior))
         except KeyboardInterrupt:
             pass

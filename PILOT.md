@@ -27,6 +27,14 @@ If busy, leave other services running. Use `sh reader.sh rehearse --port 0`
 for a free port or specify a decimal port in 1–65535. Open the exact
 http://127.0.0.1 URL printed after startup each time. Stop with Ctrl-C.
 
+The disposable rehearsal opens Today. Choose Yesterday explicitly to see
+a different fictional card with its own source and labeled illustration.
+Both dates use UTC. Changing days preserves language and theme. If a day
+is unavailable, the other is never substituted. Both temporary selections
+expire at UTC midnight. Restart the rehearsal to generate a fresh pair.
+The optional Chromium check `python3 mobile_days.py` uses the launcher
+after setup. No signed pilot or production archive participates.
+
 For an already signed local release use
 `sh reader.sh pilot "$HOME/.local/share/lazy-news/pilot.sqlite3"`.
 Startup rechecks permissions, sign-off UID, freshness and integrity.

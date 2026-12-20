@@ -89,13 +89,14 @@ HEADERS = [
 ]
 
 
-def application(env, start_response, database=None, pilot=None, rehearsal=False):
+def application(env, start_response, database=None, pilot=None, rehearsal=False, yesterday=None):
     pages = PAGES
     if pilot is not None:
         import reader
         import operations
         mode = "rehearsal" if rehearsal else "pilot"
         pages = reader.PAGES
+    two_days = pilot is not None and rehearsal and yesterday is not None
     path = env["PATH_INFO"]
     if env["QUERY_STRING"]:
         path += "?" + env["QUERY_STRING"]
@@ -119,6 +120,12 @@ def application(env, start_response, database=None, pilot=None, rehearsal=False)
             mime = "image/png"
         except operations.ERRORS:
             status = 404
+    elif two_days and path == "/api/yesterday":
+        try:
+            body = json.dumps(yesterday(), allow_nan=False).encode()
+            mime = "application/json"
+        except operations.ERRORS:
+            status = 503
     elif pilot is not None and path == "/api/pilot":
         try:
             body = json.dumps(reader.edition(pilot, mode=mode), allow_nan=False).encode()
@@ -136,6 +143,8 @@ def application(env, start_response, database=None, pilot=None, rehearsal=False)
         status = 404
     else:
         mime, body = pages[path]
+        if two_days and path == "/":
+            body = body.replace(b'<html lang="ru">', b'<html lang="ru" data-fiction-days>')
     content_type = mime if mime == "image/png" else mime + "; charset=utf-8"
     headers = HEADERS + [("Content-Type", content_type),
                          ("Content-Length", str(len(body)))]
@@ -145,12 +154,25 @@ def application(env, start_response, database=None, pilot=None, rehearsal=False)
     return [body]
 
 
-def server(port: int = 8080, database: Path | None = None, *, pilot: Path | None = None, rehearsal=False):
+def server(port: int = 8080, database: Path | None = None, *, pilot: Path | None = None, rehearsal=False, yesterday=None):
     return create_server(
-        partial(application, database=database, pilot=pilot, rehearsal=rehearsal), host="127.0.0.1", port=port, threads=4,
+        partial(application, database=database, pilot=pilot, rehearsal=rehearsal,
+                yesterday=yesterday), host="127.0.0.1", port=port, threads=4,
         backlog=32, connection_limit=32, channel_timeout=15, cleanup_interval=5, max_request_header_size=8192,
         max_request_body_size=1024, expose_tracebacks=False,
     )
+
+
+def run(port, database=None, *, pilot=None, rehearsal=False, yesterday=None):
+    logging.disable(logging.CRITICAL)
+    try:
+        httpd = server(port, database, pilot=pilot, rehearsal=rehearsal, yesterday=yesterday)
+        print(f"http://127.0.0.1:{httpd.effective_port}/", flush=True)
+        httpd.run()
+    except OSError as exc:
+        if rehearsal and exc.errno == errno.EADDRINUSE:
+            raise SystemExit(f"Port {port} is busy. Try sh reader.sh rehearse --port 0")
+        raise SystemExit("Loopback unavailable")
 
 
 if __name__ == "__main__":
@@ -171,12 +193,5 @@ if __name__ == "__main__":
             reader.edition(args.pilot_db, mode="pilot", full=True)
         except operations.ERRORS:
             raise SystemExit("Pilot unavailable")
-    try:
-        httpd = server(args.port, database=args.synthetic_db, pilot=args.pilot_db or args.rehearsal_db,
-                       rehearsal=args.rehearsal_db is not None)
-        print(f"http://127.0.0.1:{httpd.effective_port}/", flush=True)
-        httpd.run()
-    except OSError as exc:
-        if args.rehearsal_db and exc.errno == errno.EADDRINUSE:
-            raise SystemExit(f"Port {args.port} is busy. Try sh reader.sh rehearse --port 0")
-        raise SystemExit("Loopback unavailable")
+    run(args.port, args.synthetic_db, pilot=args.pilot_db or args.rehearsal_db,
+        rehearsal=args.rehearsal_db is not None)
