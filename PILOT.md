@@ -84,6 +84,21 @@ draft="$dir/event.json"
 ```
 
 Use an owner-only directory (0700) and a regular owner-only draft (0600).
+Before individual review, check the complete set of 1–8 unsigned drafts
+in reading order against a single read-only history snapshot.
+
+```sh
+.reader/bin/python handoff.py "$db" check-edition "$draft" "$dir/second.json"
+```
+
+The first failing position identifies the draft to check against earlier
+cards. Fix the input and repeat the whole command. It checks current UTC
+eligibility, payload limits, revision history, evidence reuse, duplicate
+claims and bilingual structure. A photo reference still needs separate
+file, credit and rights review. Otherwise plan for a labeled fallback.
+No media bytes are inspected here. Success applies only to this snapshot.
+It confers no approval or readiness and cannot replace per-item checks.
+
 Review every field against the originals, including EN/RU equivalence,
 uncertainty, rights, publication and capture chronology, risk and conflicts.
 Return any problem to the preparer. Run the following command to stage a reviewed record.

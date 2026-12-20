@@ -1,4 +1,5 @@
 """Unsigned local intake never selects an imported file."""
+from datetime import timedelta
 import json
 from pathlib import Path
 import subprocess
@@ -7,6 +8,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import assets
+import reader
+from test_assets import metadata, png
 import handoff
 import intake
 
@@ -21,6 +25,83 @@ class Handoff(unittest.TestCase):
         self.raw = subprocess.check_output([sys.executable, handoff.__file__, "--example"])
         self.draft.write_bytes(self.raw)
         self.draft.chmod(0o600)
+
+    def pair(self):
+        second = self.db.with_name("second.json")
+        second.write_bytes(handoff.example().replace(b"demo0001", b"demo0002")
+                           .replace(b"liro-", b"miro-").replace(b"Liro", b"Miro")
+                           .replace("Лиро".encode(), "Миро".encode()))
+        second.chmod(0o600)
+        return [self.draft, second]
+
+    def test_check_edition(self):
+        before = self.db.read_bytes()
+        first, second = self.pair()
+        good = json.loads(second.read_bytes())
+        for change in (None, {"ru": ""}, {"published": "2001-01-01"}, {"credit": ""},
+                       {"story": dict(good["story"], event="liro-floating-gardens")},
+                       {"story": dict(good["story"], photo={})}):
+            second.write_text(json.dumps(good | (change or {})))
+            proc = subprocess.run([sys.executable, handoff.__file__, self.db, "check-edition",
+                                   first, second], capture_output=True, stdin=subprocess.DEVNULL, timeout=6)
+            self.assertEqual(proc.returncode == 0, change is None, proc.stderr)
+            self.assertIn(b"Draft 2" if change else b"FICTION 2", proc.stderr + proc.stdout)
+        with self.assertRaises(SystemExit):
+            handoff.check_edition(self.db, [first]*9)
+        with patch("sys.stdout"), self.assertRaises(SystemExit):
+            handoff.check_edition(self.db, [first]*2)
+        self.assertEqual(before, self.db.read_bytes())
+
+    def test_consecutive_fixture_editions(self):
+        today = intake.now().replace(hour=12, minute=0, second=0, microsecond=0)
+        for previous in (0, 1):
+            day = today + timedelta(days=previous)
+            with patch("intake.now", return_value=day), patch("sys.stdout"):
+                if previous:
+                    with self.assertRaises(ValueError):
+                        reader.edition(self.db, mode="rehearsal")
+                self.draft.write_bytes(handoff.example())
+                paths = self.pair()
+                for path in paths:
+                    path.write_bytes(path.read_bytes().replace(b"demo00", f"demo0{previous}".encode())
+                                     .replace(b"-gardens", f"-gardens-{previous}".encode()))
+                handoff.check_edition(self.db, paths)
+                rows = [intake.inspect_pending(path.read_bytes()) for path in paths]
+                with intake.database(self.db) as db:
+                    db.create_function("current_timestamp", 0, lambda: day.strftime("%Y-%m-%d %H:%M:%S"))
+                    # Simulate text decisions only on fictional data, never pilot sign-off.
+                    ids = [intake.stage(db, handoff.finalized(row, row["captured"])) for row in rows]
+                    with self.assertRaises(ValueError):
+                        intake.select(db, previous, ids)
+                    for rid in ids:
+                        intake.decide(db, rid, "approve")
+                    row = intake.check(db, ids[0], "approve")
+                    page = f"https://fixture.invalid/images/{row['item']}a/"
+                    for bad in (dict(credit=""), dict(expires=row["reviewed"]),
+                                dict(article=rows[1]["url"])):
+                        with self.assertRaises(ValueError):
+                            assets.approve(db, ids[0], metadata(row, page=page, **bad), png())
+                    if not previous:
+                        digest = assets.approve(db, ids[0], metadata(row, page=page), png())
+                    self.assertEqual(intake.select(db, previous, ids), previous + 1)
+                view = reader.edition(self.db, mode="rehearsal")
+                self.assertEqual(view["date"], day.date().isoformat())
+                first, second = view["cards"]
+                self.assertEqual([first["source"], second["source"]], [r["url"] for r in rows])
+                self.assertNotIn("image", second)
+                with self.assertRaises(ValueError):
+                    reader.edition(self.db, mode="pilot")
+                if not previous:
+                    self.assertEqual(first["image"]["credit"], "Fictional Desk / Example Artist")
+                    self.assertEqual(first["image"]["page"], page)
+                    self.assertTrue(reader.edition(self.db, digest, mode="rehearsal"))
+                else:
+                    with self.assertRaises(ValueError):
+                        reader.edition(self.db, digest, mode="rehearsal")
+                    with intake.database(self.db) as db:
+                        intake.decide(db, ids[1], "withdraw")
+                    with self.assertRaises(ValueError):
+                        reader.edition(self.db, mode="rehearsal")
 
     def test_read_only_check(self):
         for action in ("check", "stage"):
