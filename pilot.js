@@ -94,7 +94,16 @@ function card(item, fixture) {
   const nasa = !fixture && earth.test(item.source)
   const commission = /^https:\/\/policy\.trade\.ec\.europa\.eu\/news\/[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{4}-[0-9]{2}-[0-9]{2}_en$/
   const trade = !fixture && commission.test(item.source)
-  if (trade) {
+  const release = /^https:\/\/esawebb\.org\/news\/weic([0-9]{2})[0-9]{2}\/$/
+  const webb = !fixture && release.test(item.source)
+  if (webb) {
+    if (item.credit !== 'ESA/Webb' || item.author !== item.credit || !item.event ||
+        item.status !== 'preliminary' || 'image' in item || 'metric' in item ||
+        release.exec(item.source)[1] !== item.published.slice(2, 4) ||
+        !item.en.startsWith('ESA/Webb reports evidence consistent with ') ||
+        !item.ru.startsWith('По данным ESA/Webb, наблюдения согласуются с гипотезой о ')) throw Error()
+    source = release
+  } else if (trade) {
     source = commission
   } else if (nasa) {
     source = earth
@@ -123,10 +132,11 @@ function card(item, fixture) {
   const figure = document.createElement('figure')
   figure.append(art, node('figcaption', ru ? 'Иллюстрация · не фото события'
     : 'Illustration · not a news photograph'))
-  if (!trade && !facts && !daily) attachImage(figure, item, fixture)
+  if (!webb && !trade && !facts && !daily) attachImage(figure, item, fixture)
   const date = node('time', (ru ? 'Опубликовано ' : 'Published ') + item.published)
   date.dateTime = item.published
-  const changes = item.metric || item.event ? (ru ? 'Редакционная сводка по данным источника' : 'Original summary of source data') : ru ? 'Сокращено и переведено' : 'Abridged and translated'
+  const changes = webb ? (ru ? 'Краткий пересказ и перевод' : 'Summarized and translated')
+    : item.metric || item.event ? (ru ? 'Редакционная сводка по данным источника' : 'Original summary of source data') : ru ? 'Сокращено и переведено' : 'Abridged and translated'
   const ai = ru ? ' · С помощью ИИ' : ' · AI-assisted'
   const by = item.author === item.credit ? item.credit : item.credit + ' · ' + item.author
   const links = document.createElement('nav')

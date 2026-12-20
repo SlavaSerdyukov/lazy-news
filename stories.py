@@ -6,7 +6,11 @@ NASA = "https://science.nasa.gov/earth/earth-observatory/"
 MEDIA = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
 REVIEW = "human-checked-evidence-rights-en-ru"
 TRADE = "https://policy.trade.ec.europa.eu/news/"
+WEBB = {"en": "ESA/Webb reports evidence consistent with",
+        "ru": "По данным ESA/Webb, наблюдения согласуются с гипотезой о"}
 SOURCES = {
+    "webb": ("https://esawebb.org/news/", r"weic[0-9]{4}", "ESA/Webb",
+             "https://esawebb.org/copyright/", "https://creativecommons.org/licenses/by/4.0/"),
     "trade": (TRADE, r"[a-z0-9]+(?:-[a-z0-9]+)*", "European Commission",
               "https://commission.europa.eu/legal-notice_en",
               "https://creativecommons.org/licenses/by/4.0/"),
@@ -72,6 +76,12 @@ def check(row, story, today, *, pending=False):
     header = story.copy()
     claims = header.pop("claims", None)
     photo = header.pop("photo", None)
+    if row["provider"] == "webb":
+        if (header.pop("origin", None) != "original-science-release"
+                or row["author"] != "ESA/Webb" or row.get("status") != "preliminary"
+                or row["item"][4:6] != row["published"][2:4]
+                or type(claims) is not list or len(claims) != 1):
+            raise ValueError("defer Webb release")
     fields(header, "event risk review")
     if (not re.fullmatch("[a-z0-9]+(?:-[a-z0-9]+)+", header["event"])
             or header["risk"] != "low-first-party"
@@ -96,6 +106,11 @@ def check(row, story, today, *, pending=False):
         fields(claim, "subject_en subject_ru en ru qualifier_en qualifier_ru locator evidence")
         for lang, alphabet in (("en", "[A-Za-z]"), ("ru", "[А-Яа-яЁё]")):
             sentence = claim[lang]
+            if row["provider"] == "webb" and (
+                    not re.search(alphabet, claim["subject_" + lang])
+                    or claim["qualifier_" + lang] != WEBB[lang]
+                    or sentence != WEBB[lang] + " " + claim["subject_" + lang] + "."):
+                raise ValueError("preserve attribution and uncertainty")
             if (not re.fullmatch(r"[^.!?。！？…]+[.]", sentence) or not re.search(alphabet, sentence)
                     or claim["subject_" + lang] not in sentence
                     or claim["qualifier_" + lang] not in sentence):

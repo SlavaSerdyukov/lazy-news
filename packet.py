@@ -40,6 +40,10 @@ def describe(row, today):
         prefix, pattern, issuer, terms, license_url = stories.SOURCES[provider]
         if provider == "fixture" or not re.fullmatch(pattern, item) or len(item) > 140:
             raise ValueError()
+        if provider == "webb" and (data["visual"] != "Fallback" or data["author"] != issuer
+                                   or item[4:6] != data["published"][2:4]
+                                   or any(not data[k].startswith(v + " ") for k, v in stories.WEBB.items())):
+            raise ValueError("Webb draft scope")
         source = prefix + item + ("-" + data["published"] + "_en" if provider == "trade" else "/")
         if not re.search("[А-Яа-яЁё]", data["ru"]) or not re.search("[A-Za-z]", data["en"]):
             raise ValueError()
