@@ -13,6 +13,14 @@ All three events dated May 17, 2032 are fictional. Local source records use
 the same templates as the cards. They exercise navigation and provide no
 independent corroboration. CSS supplies the illustrations.
 
+## Reader appearance
+
+The demo and private reader follow system colors by default. Use the
+header menu for Light or Dark. Only this override is saved locally for
+the current origin (including port). System clears it. With storage
+blocked, the choice lasts for the current page. In the optional browser
+test environment run `python3 theme_smoke.py` to check both readers.
+
 ## Portable fictional reader
 
 Run `sh reader.sh setup` once, then `sh reader.sh`. Use `sh reader.sh test`

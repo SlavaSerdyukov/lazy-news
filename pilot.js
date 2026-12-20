@@ -197,6 +197,7 @@ async function refresh() {
 function language(lang) {
   ru = lang === 'ru'
   document.documentElement.lang = lang
+  localizeTheme(lang)
   buttons.forEach(b => b.setAttribute('aria-pressed', b.lang === lang))
   document.querySelector('h1').textContent = ru ? 'Выпуск дня' : 'Daily briefing'
   document.querySelector('aside').textContent = ru

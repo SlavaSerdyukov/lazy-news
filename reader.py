@@ -12,6 +12,7 @@ PAGES = {
     "/": ("text/html", (ROOT / "pilot.html").read_bytes()),
     "/pilot.js": ("text/javascript", (ROOT / "pilot.js").read_bytes()),
     "/style.css": ("text/css", (ROOT / "style.css").read_bytes()),
+    "/theme.js": ("text/javascript", (ROOT / "theme.js").read_bytes()),
 }
 
 
