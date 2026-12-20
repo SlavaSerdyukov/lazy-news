@@ -56,6 +56,61 @@ fictional PNG, run `sh reader.sh`. This uses only built-in fiction in a
 different disposable database. The image expires after five minutes.
 Stop with Ctrl+C. Never use the example as a real review.
 
+## Source integrity launch gate
+
+Apply before staging and again to the selected edition before sign-off.
+The responsible editor must be able to justify each decision from the
+originals. If any check fails, hold the card and rebuild the selection.
+If already selected, withdraw the affected revision immediately. Correct
+through a new review and sign-off. Never restore a superseded edition.
+
+1. **Scope and attribution.** Only low-risk items qualify. Identify who
+   benefits from the claim. A government, military, party, company or other
+   interested source can establish its own documented action or statement.
+   Name it in the sentence. An announcement proves neither implementation
+   nor impact. Hold contested, politically sensitive and other high-risk
+   claims even with several links. Do not repeat unverified allegations
+   for balance. Expanding scope requires implemented, independently reviewed
+   safeguards.
+2. **Trace each claim.** Follow the evidence locator to the underlying
+   record. Check issuer, dates, corrections, status and direct knowledge.
+   Count origins, not domains. A shared wire, syndicated copy, one release,
+   one witness or circular citations give at most one origin. Two parties'
+   documents can establish procedural steps without independent reporting.
+   Hold anything requiring independent corroboration under current scope.
+   Missing, stale, conflicting or unevaluable evidence always blocks use.
+3. **Compare both languages.** Read each sentence against the original
+   and against its translation. Preserve the speaker, attribution, tense,
+   uncertainty, negation, quantities and material limits. If the short
+   format loses a qualification, omit the item.
+4. **Check the visual separately.** Verify original item page, creator,
+   capture date, depicted event and location, credit, license and allowed
+   processing. Keep provenance in private review materials. Unknown capture
+   date, archive material or unrelated imagery rules out an event photo.
+   Omit the asset and verify the labeled illustration in both languages.
+
+The software checks supported fields, dates, some bilingual anchors and
+asset bindings. It cannot establish truth, independence, translation
+fidelity, image context or actual human review. A passing preflight or
+recorded UID cannot settle these questions.
+
+### Fictional review exercises
+
+Before launch, have the editor apply the gate to these cases. A different
+decision requires resolving the discrepancy before signing. These are
+manual regression cases, separate from automated fixture tests.
+
+| Input | Required decision |
+| --- | --- |
+| Two sites repeat one Liro Transit release claiming shorter trips. | Hold the impact claim. Both point to one interested origin. |
+| EN says Liro Transit expects a bridge to open. RU says the bridge opened. | Hold both versions until attribution and uncertainty agree with the evidence. |
+| A licensed photograph of another bridge from last year accompanies the announcement. | Remove the photograph. Check the labeled fallback. |
+| Liro Transit published a routine timetable. Both versions explicitly credit the agency and describe only publication. | Eligible for remaining checks if the dated original confirms publication. No inference about service. |
+
+Reference principles come from [Reuters Standards and Values](https://reutersagency.com/about/standards-values/)
+and [BBC Accuracy, section 3](https://downloads.bbc.co.uk/guidelines/editorialguidelines/pdfs/Section_03_Accuracy.pdf).
+The low-risk scope and hold decisions are Lazy News policy.
+
 ## Review an operator-prepared file on this machine
 
 For an agreed session the preparer supplies one private unsigned intake
@@ -205,6 +260,7 @@ db="$HOME/.local/share/lazy-news/pilot.sqlite3"
 .venv/bin/python operations.py "$db" candidate
 ```
 
+Repeat the [source integrity launch gate](#source-integrity-launch-gate) on every selected card.
 Stop edits during review. A named responsible editor must actually check
 the selected revision IDs, evidence and original dates, caveats, both
 languages, duplication, source and image rights, credits, pending
