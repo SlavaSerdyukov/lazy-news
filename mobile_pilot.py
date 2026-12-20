@@ -8,6 +8,20 @@ from playwright.sync_api import sync_playwright
 import intake
 from test_operations import running
 from test_reader import fixture
+from theme_smoke import contrast
+
+
+def fallback(page, source):
+    label = ("Иллюстрация · не фото события" if page.locator("html").get_attribute("lang") == "ru"
+             else "Illustration · not a news photograph")
+    assert page.locator("figcaption").inner_text() == label
+    assert page.locator("figure .orbit[aria-hidden=true]").is_visible()
+    assert not page.locator("figure a, figure img, figure b").count()
+    assert page.locator("article a").first.get_attribute("href") == source
+    for theme in ("light", "dark"):
+        page.locator("#theme").select_option(theme)
+        contrast(page)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def smoke(page, path, base):
@@ -19,13 +33,19 @@ def smoke(page, path, base):
     assert page.locator("article").count() == 0
     row = fixture(path)
     page.get_by_text(row["ru"]).wait_for()
-    assert page.locator("figcaption").is_visible()
-    assert page.locator("figcaption").inner_text() == "Иллюстрация · не фото события"
+    fallback(page, row["url"])
+    # Exercise all three fixed motifs using the same fictional card.
+    assert page.evaluate("""() => {
+      const item = snapshot.cards[0]
+      return [{}, {event:'example-story'}, {metric:'prices'}].map(fields => {
+        const el = card({...item, ...fields}, true).querySelector('figure div')
+        return el.className
+      })
+    }""") == ["orbit", "terrain", "exchange"]
     page.get_by_text("С помощью ИИ", exact=False).wait_for()
     page.get_by_text("EN", exact=True).tap()
     page.get_by_text(row["en"]).wait_for()
-    assert page.locator("figcaption").is_visible()
-    assert page.locator("figcaption").inner_text() == "Illustration · not a news photograph"
+    fallback(page, row["url"])
     page.get_by_text("Fiction ·", exact=False).wait_for()
     page.get_by_text("Limited sources", exact=False).wait_for()
     page.get_by_text("Abridged and translated · AI-assisted").wait_for()
@@ -51,6 +71,8 @@ def smoke(page, path, base):
     page.get_by_text("Fictional Desk / Example Artist", exact=True).wait_for()
     page.get_by_text("JPEG → PNG · half size" if native else "PNG · uncropped", exact=False).wait_for()
     image = page.locator("figure img")
+    assert not page.locator("figure div").count()
+    assert "Illustration" not in page.locator("figcaption").inner_text()
     assert image.get_attribute("alt") == "Synthetic blue gradient"
     assert image.get_attribute("src") == "/media/" + digest
     assert image.evaluate("i => i.naturalWidth === 120 && i.naturalHeight === 60")
@@ -79,7 +101,10 @@ def smoke(page, path, base):
     with intake.database(path) as db:
         assets.revoke(db, digest)
     page.get_by_text("Иллюстрация · не фото события").wait_for()
-    assert not page.locator("img").count()
+    fallback(page, row["url"])
+    page.get_by_text("EN", exact=True).tap()
+    fallback(page, row["url"])
+    page.get_by_text("RU", exact=True).tap()
     assert page.get_by_text(row["ru"]).is_visible()
 
     def injected(route):

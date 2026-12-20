@@ -280,7 +280,17 @@ server with a temporary fixture database and writes a local screenshot.
 
 ### Optional local images
 
-The default is a labeled CSS illustration. A text review confers no image
+The reader uses locally drawn CSS illustrations whenever a cleared image
+is unavailable. Fixed shapes suggest orbits, terrain or exchange. They
+encode no measurements, make no factual claims and carry no photo credit.
+The caption in both languages distinguishes them from event photographs.
+Any AI assistance disclosure on the summary applies only to the text.
+
+AI image intake stays disabled. Any future proposal requires separate
+rights, provenance, disclosure and safety review. Never generate a
+photorealistic depiction of a news event.
+
+A text review confers no image
 rights. Only attach an authorized local file to an approved revision.
 Independently check the exact image page, creator, full unchanged credit,
 license, association, private display, lossless recompression and text

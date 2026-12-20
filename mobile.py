@@ -8,9 +8,11 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport=dict(width=375, height=812), is_mobile=True, has_touch=True)
     page.goto(base)
     page.get_by_text("На этом всё").wait_for()
+    assert page.locator("figcaption").all_inner_texts() == ["Иллюстрация · не фото события"] * 3
     page.screenshot(path="mobile.png")
     page.get_by_text('EN', exact=True).tap()
     page.get_by_text('End of briefing').wait_for()
+    assert page.locator("figcaption").all_inner_texts() == ["Illustration · not a news photograph"] * 3
     assert page.locator('article').count() == 3
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.locator('article a').first.tap()
