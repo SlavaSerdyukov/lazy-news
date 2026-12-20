@@ -16,7 +16,7 @@ def require(name, expected, lock):
     raise SystemExit(f"Install {name}=={expected} using the pinned {lock} file.")
 
 
-def reader():
+def runtime():
     if os.name != "posix" or sys.version_info < (3, 12):
         raise SystemExit("Use macOS or Linux with Python 3.12 or newer.")
     try:
@@ -26,6 +26,10 @@ def reader():
                 raise ValueError()
     except (sqlite3.Error, ValueError):
         raise SystemExit("Use Python linked to SQLite 3.38+ with JSON support.") from None
+
+
+def reader():
+    runtime()
     require("waitress", "3.0.2", "requirements.txt")
 
 

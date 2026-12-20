@@ -16,7 +16,17 @@ sh reader.sh
 ```
 
 Setup installs only the pinned Waitress wheel. Later runs work offline.
-The last command starts fictional data at http://127.0.0.1:8080/.
+Setup checks python3, then python3.14, python3.13, python3.12 and python3.15
+on PATH. An explicit PYTHON disables discovery. If setup fails, check that
+override or run `unset PYTHON`. On macOS install a compatible Python from
+python.org yourself or use an existing Homebrew installation with
+`PYTHON="$(brew --prefix python@3.12)/bin/python3.12" sh reader.sh setup`.
+
+The last command starts fictional data on loopback port 8080 by default.
+If busy, leave other services running. Use `sh reader.sh rehearse --port 0`
+for a free port or specify a decimal port in 1–65535. Open the exact
+http://127.0.0.1 URL printed after startup each time. Stop with Ctrl-C.
+
 For an already signed local release use
 `sh reader.sh pilot "$HOME/.local/share/lazy-news/pilot.sqlite3"`.
 Startup rechecks permissions, sign-off UID, freshness and integrity.
