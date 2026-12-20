@@ -24,6 +24,29 @@ def fallback(page, source):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def webb_preview(page, lang):
+    # Render a detached fictional card only. Never change the signed reader mode.
+    from unittest.mock import patch
+    from test_webb import CLOCK, fiction
+    with patch("intake.now", return_value=CLOCK):
+        row = fiction()
+    item = {k: row[k] for k in ("ru", "en", "author", "credit", "published", "license", "status")}
+    item.update(source=row["url"], verified=row["reviewed"][:10], event=row["story"]["event"], assisted=False)
+    result = page.evaluate("""item => {
+      const article = card(item, false)
+      for (const change of [{image:{}}, {credit:'ESA'}, {source:item.source+'?x'}, {status:'reported'}]) {
+        let denied = false
+        try { card({...item, ...change}, false) } catch { denied = true }
+        if (!denied) throw Error('unexpected Webb scope')
+      }
+      return [article.querySelector('strong').textContent, article.querySelector('p').textContent,
+              article.querySelector('figcaption').textContent, article.querySelectorAll('figure a, img').length,
+              ...Array.from(article.querySelectorAll('nav a'), a => a.href)]
+    }""", item)
+    caption = "Иллюстрация · не фото события" if lang == "ru" else "Illustration · not a news photograph"
+    assert result == ["ESA/Webb", row[lang], caption, 0, row["url"], row["license"]]
+
+
 def smoke(page, path, base):
     page.set_default_timeout(9500)
     outside = []
@@ -34,6 +57,7 @@ def smoke(page, path, base):
     row = fixture(path)
     page.get_by_text(row["ru"]).wait_for()
     fallback(page, row["url"])
+    webb_preview(page, "ru")
     # Exercise all three fixed motifs using the same fictional card.
     assert page.evaluate("""() => {
       const item = snapshot.cards[0]
@@ -46,6 +70,7 @@ def smoke(page, path, base):
     page.get_by_text("EN", exact=True).tap()
     page.get_by_text(row["en"]).wait_for()
     fallback(page, row["url"])
+    webb_preview(page, "en")
     page.get_by_text("Fiction ·", exact=False).wait_for()
     page.get_by_text("Limited sources", exact=False).wait_for()
     page.get_by_text("Abridged and translated · AI-assisted").wait_for()

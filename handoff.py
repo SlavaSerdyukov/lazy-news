@@ -97,6 +97,9 @@ def review(database, raw, *, stage=False):
         raise ValueError("interactive terminal required")
     print("Check original dates, evidence, conflicts, first-party text rights for private storage,")
     print("summary and translation, document link permissions, qualifiers and both languages.")
+    if row["provider"] == "webb":
+        print("Confirm original ESA/Webb science release text, first publication and no exceptions.")
+        print("Count mission partners as one origin. Hold stronger interpretations and all media.")
     print("Staging a correction hides the prior selection. No image or release is approved.")
     if input("After completing those checks type REVIEWED AND STAGE: ") != "REVIEWED AND STAGE":
         raise ValueError("cancelled")
