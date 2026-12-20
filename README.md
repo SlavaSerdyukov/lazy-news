@@ -17,6 +17,8 @@ independent corroboration. CSS supplies the illustrations.
 
 Run `sh reader.sh setup` once, then `sh reader.sh`. Use `sh reader.sh test`
 for the Waitress-only suite. Try the [unsigned handoff](PILOT.md#try-the-handoff-without-writing-json) with a generated fixture. See [platform limits and review](PILOT.md).
+For a free loopback port run `sh reader.sh rehearse --port 0` and open the
+printed URL. The default remains 8080. See the [Mac setup instructions](PILOT.md#portable-reader-on-macos-or-linux).
 The full Linux ingest environment is separate.
 
 ## Run locally

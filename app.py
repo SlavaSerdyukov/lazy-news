@@ -1,5 +1,6 @@
 """Offline demo. No general file serving or remote data."""
 import argparse
+import errno
 import logging
 import re
 import sqlite3
@@ -174,5 +175,7 @@ if __name__ == "__main__":
                        rehearsal=args.rehearsal_db is not None)
         print(f"http://127.0.0.1:{httpd.effective_port}/", flush=True)
         httpd.run()
-    except OSError:
+    except OSError as exc:
+        if args.rehearsal_db and exc.errno == errno.EADDRINUSE:
+            raise SystemExit(f"Port {args.port} is busy. Try sh reader.sh rehearse --port 0")
         raise SystemExit("Loopback unavailable")
