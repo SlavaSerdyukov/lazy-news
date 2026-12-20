@@ -26,17 +26,21 @@ async function show(lang) {
     if (request !== version) return
     if (!response.ok || data.demo !== true || data.language !== lang) throw Error()
     const cards = data.events.map((event, i) => {
-      if (!/^[a-z]+$/.test(event.id) || event.source !== '/source/' + event.id) throw Error()
+      if (!['rail', 'sea', 'sky'].includes(event.id) || event.source !== '/source/' + event.id) throw Error()
       const card = element('article', '')
       const art = element('div', '')
       art.className = event.id
+      art.setAttribute('aria-hidden', 'true')
+      const figure = document.createElement('figure')
+      figure.append(art, element('figcaption', ru ? 'Иллюстрация · не фото события'
+        : 'Illustration · not a news photograph'))
       const time = element('time', event.published.slice(0, 16).replace('T', ' · ') + ' UTC')
       time.dateTime = event.published
       const link = element('a', ru ? 'Демо-источник ↗' : 'Demo source ↗')
       link.href = event.source
       const bar = element('small', '')
       bar.append(time, element('span', (ru ? 'Вымысел' : 'Fiction') + ' · 0' + (i + 1)))
-      card.append(art, bar, element('p', event.summary), link)
+      card.append(figure, bar, element('p', event.summary), link)
       return card
     })
     feed.replaceChildren(...cards)

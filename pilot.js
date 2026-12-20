@@ -113,7 +113,10 @@ function card(item, fixture) {
   }
   const article = document.createElement('article')
   const art = node('div', '')
-  art.className = daily || item.event ? 'neutral' : 'sky'
+  // Fixed motifs only. No issuer text, URLs or claim values enter the artwork.
+  if (daily || facts || trade || (fixture && item.metric)) art.className = 'exchange'
+  else if (nasa || (fixture && item.event)) art.className = 'terrain'
+  else art.className = 'orbit'
   art.setAttribute('aria-hidden', 'true')
   const figure = document.createElement('figure')
   figure.append(art, node('figcaption', ru ? 'Иллюстрация · не фото события'

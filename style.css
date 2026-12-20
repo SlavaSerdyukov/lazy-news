@@ -21,13 +21,40 @@ footer{text-align:center;padding:32px}
 .pilot time{display:block;color:#516261;font-size:14px;margin-top:10px}
 .pilot h1{margin-bottom:6px}
 .pilot article div{height:120px}
-.pilot figure{margin:0 0 14px}
-.pilot figure div{margin-bottom:6px}
-.pilot figcaption{color:#405455;font-size:13px;line-height:1.5}
+article figure{margin:0 0 14px}
+article figure div{margin-bottom:6px}
+article figcaption{color:#405455;font-size:13px;line-height:1.5}
 .pilot figure img{display:block;width:calc(100% + 36px);height:auto;margin:0 -18px 6px}
 .pilot figcaption b{display:block;white-space:pre-wrap}
 .pilot figcaption a{margin-right:14px}
-.pilot .neutral{background:repeating-linear-gradient(135deg,#e0e8eb 0 12px,#edf2f3 12px 24px)}
+/* Decorative paper-cut shapes. No data scale or photographic textures. */
+.orbit,.terrain,.exchange{position:relative;overflow:hidden}
+.orbit{
+  background:
+    radial-gradient(circle at 78% 26%,#ffe8a7 0 5px,transparent 6px),
+    radial-gradient(circle at 25% 70%,#b8d8ff 0 9px,transparent 10px),
+    radial-gradient(circle at 55% 49%,#ffae78 0 37px,transparent 38px),
+    linear-gradient(120deg,#192041,#594678)
+}
+.orbit::after{
+  content:"";position:absolute;inset:30% 11% 30% 16%;
+  border:2px solid #ffeacc;border-radius:50%;transform:rotate(-14deg);
+  box-shadow:0 0 0 10px #ecdfff21
+}
+.terrain{
+  background:
+    repeating-radial-gradient(ellipse 65% 100% at 7% 142%,transparent 0 9%,#85ddbe 10% 10.8%,transparent 11.5% 14%),
+    radial-gradient(ellipse 65% 96% at 10% 143%,#114954 99%,transparent 100%),
+    radial-gradient(ellipse 84% 127% at 96% 167%,#24817a 99%,transparent 100%),
+    radial-gradient(circle at 72% 41%,#f56943 0 28px,transparent 29px),#ffe1a8
+}
+.exchange{
+  background:
+    radial-gradient(circle at 50% 50%,#ffe5ad 0 13px,transparent 14px),
+    repeating-radial-gradient(circle at 50% 50%,transparent 0 40px,#fff1c3 41px 42px,transparent 43px 53px),
+    radial-gradient(circle at calc(50% - 30px) 50%,#ee754a 0 49px,transparent 50px),
+    radial-gradient(circle at calc(50% + 30px) 50%,#2e8b85 0 49px,transparent 50px),#163d4b
+}
 
 #theme{min-height:44px;padding:0 6px;color:inherit;background:transparent;font:500 14px system-ui;border:1px solid #788986;border-radius:12px;cursor:pointer}
 :focus-visible{outline:3px solid #0860ad;outline-offset:2px}
@@ -38,10 +65,10 @@ footer{text-align:center;padding:32px}
   [data-theme=dark] article{background:#1c2324}
   [data-theme=dark] [aria-pressed=true]{background:#a3e1d2;color:#102524}
   [data-theme=dark] :is(aside,span){color:#ffb394}
-  [data-theme=dark] :is(small,.pilot time,.pilot figcaption){color:#c0cdcb}
+  [data-theme=dark] :is(small,.pilot time,article figcaption){color:#c0cdcb}
   [data-theme=dark] a{color:#8ee3d0}
   [data-theme=dark] :focus-visible{outline-color:#91caff}
-  [data-theme=dark] .pilot .neutral{background:repeating-linear-gradient(135deg,#293536 0 12px,#323e40 12px 24px)}
+  [data-theme=dark] article figure div{filter:brightness(.8)}
 }
 @media print{
   header select,header div{display:none}
