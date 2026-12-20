@@ -1,4 +1,5 @@
 """Exercise the portable shell launcher without package downloads."""
+from datetime import date, timedelta
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.request import urlopen
+
+import intake
+import rehearse
+
 
 
 class Launcher(unittest.TestCase):
@@ -52,6 +58,18 @@ exit 42
         override.symlink_to(versioned)
         self.assertIn("custom python -m venv", setup(PYTHON=str(override)).stdout)
 
+    def test_yesterday_is_a_current_fixture_selection(self):
+        path = self.root / "prior.sqlite3"
+        rehearse.make_yesterday(path)
+        self.assertTrue(rehearse.yesterday_edition(path)["synthetic"])
+        tomorrow = (intake.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0)
+        with patch("intake.now", return_value=tomorrow), self.assertRaises(ValueError):
+            rehearse.yesterday_edition(path)
+        with intake.database(path) as db:
+            intake.decide(db, 1, "withdraw")
+        with self.assertRaises(ValueError):
+            rehearse.yesterday_edition(path)
+
     def test_ports(self):
         for path in Path(__file__).resolve().parent.iterdir():
             if path.suffix in {".html", ".css", ".js"} or path.name in {"app.py", "rehearse.py"}:
@@ -90,6 +108,16 @@ exit 42
                 self.assertTrue(data["synthetic"])
                 card, = data["cards"]
                 self.assertTrue(card["ru"] and card["en"])
+                with urlopen(base + "api/yesterday", timeout=4) as response:
+                    prior = json.load(response)
+                self.assertTrue(prior["synthetic"])
+                earlier, = prior["cards"]
+                self.assertEqual(date.fromisoformat(prior["date"]) + timedelta(days=1),
+                                 date.fromisoformat(data["date"]))
+                self.assertEqual(earlier["published"], prior["date"])
+                self.assertNotIn("image", earlier)
+                for key in ("ru", "en", "source"):
+                    self.assertNotEqual(earlier[key], card[key])
                 with urlopen(base + "media/" + card["image"]["id"], timeout=4) as response:
                     self.assertEqual(response.read(8), b"\x89PNG\r\n\x1a\n")
             finally:

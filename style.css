@@ -75,3 +75,7 @@ article figcaption{color:#405455;font-size:13px;line-height:1.5}
   body{background:white}
   article{break-inside:avoid}
 }
+
+.days{display:flex;gap:4px;margin:12px 0}
+.days button{width:auto;padding:0 18px;font-size:15px}
+@media print{.days{display:none}}

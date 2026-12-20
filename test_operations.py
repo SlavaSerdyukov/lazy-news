@@ -114,7 +114,8 @@ class Operations(unittest.TestCase):
             for route in ("healthz", "readyz"):
                 self.assertEqual(self.get(base+route), b"")
             self.get(base+"readyz", 400, Host="evil.invalid")
-            for route in ("api/pilot?url=http://example.invalid", "../private.sqlite3", "api/selected"):
+            self.assertNotIn(b"data-fiction-days", self.get(base))
+            for route in ("api/yesterday", "api/pilot?url=http://example.invalid", "../private.sqlite3", "api/selected"):
                 self.get(base+route, 404)
             card, = json.loads(self.get(base+"api/pilot"))["cards"]
             for lang in ("ru", "en"):
