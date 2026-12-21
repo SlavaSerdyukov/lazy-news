@@ -2,7 +2,7 @@
 # Local portable reader only. No editor packages or database migration.
 set -eu
 umask 077
-cd "$(dirname "$0")"
+CDPATH= cd "$(dirname "$0")"
 case "${1:-rehearse}" in
     setup|test|rehearse) ;;
     pilot) test "$#" = 2 && test "${2#/}" != "$2" || {
@@ -14,7 +14,7 @@ esac
 py=.reader/bin/python
 if [ "${1:-}" = setup ]; then
     compatible_python() {
-        "$1" -c 'import ensurepip, venv, prerequisites; prerequisites.runtime()' 2>/dev/null
+        "$1" -c 'import ensurepip, venv; from lazy_news import prerequisites; prerequisites.runtime()' 2>/dev/null
     }
     chosen=
     if [ "${PYTHON+x}" = x ]; then
@@ -38,12 +38,12 @@ if [ "${1:-}" = setup ]; then
     "$py" -m pip check
 fi
 test -x "$py" || { echo 'Run sh reader.sh setup first.' >&2; exit 1; }
-"$py" prerequisites.py
+"$py" -m lazy_news.prerequisites
 case "${1:-rehearse}" in
     setup) exit 0 ;;
-    test) exec "$py" -m unittest -v test_app test_reader test_operations test_packet test_facts test_handoff test_launcher ;;
-    pilot) exec "$py" app.py --pilot-db "$2" ;;
+    test) exec "$py" -m unittest -v tests.test_app tests.test_reader tests.test_operations tests.test_packet tests.test_facts tests.test_handoff tests.test_launcher ;;
+    pilot) exec "$py" -m lazy_news.app --pilot-db "$2" ;;
     rehearse)
         if [ "$#" -gt 0 ]; then shift; fi
-        exec "$py" rehearse.py "$@" ;;
+        exec "$py" -m tools.rehearse "$@" ;;
 esac

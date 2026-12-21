@@ -19,12 +19,12 @@ jobs:
       - run: python3 -m venv .venv
       - run: |
           .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements.txt
-          .venv/bin/python prerequisites.py
-          .venv/bin/python -m unittest -v test_app test_reader test_operations test_packet test_facts test_handoff
+          .venv/bin/python -m lazy_news.prerequisites
+          .venv/bin/python -m unittest -v tests.test_app tests.test_reader tests.test_operations tests.test_packet tests.test_facts tests.test_handoff tests.test_launcher
           .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-jpeg.txt
-          .venv/bin/python prerequisites.py --jpeg
+          .venv/bin/python -m lazy_news.prerequisites --jpeg
       - run: .venv/bin/python -m pip check
       - run: .venv/bin/python -m unittest -v
 
 # Browser smoke stays local with Playwright and Chromium (see README.md).
-# Run python3 app.py and, in a second terminal, python3 mobile.py.
+# Run python3 -m lazy_news.app and, in a second terminal, python3 -m tools.mobile.
