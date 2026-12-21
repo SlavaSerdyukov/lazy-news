@@ -1,6 +1,6 @@
 # Lazy News · M5 closed pilot candidate
 
-See the [operator runbook and observer checklist](PILOT.md) for the signed
+See the [operator runbook and observer checklist](docs/PILOT.md) for the signed
 local pilot. The default command below runs a fictional demo.
 
 A mobile daily world briefing for readers who want the essentials and a
@@ -13,20 +13,36 @@ All three events dated May 17, 2032 are fictional. Local source records use
 the same templates as the cards. They exercise navigation and provide no
 independent corroboration. CSS supplies the illustrations.
 
+## Repository map
+
+Run commands from the checkout root. Start with `sh reader.sh setup`,
+then `sh reader.sh test` and `sh reader.sh rehearse --port 0`.
+For a signed release keep using `sh reader.sh pilot /absolute/path/to/pilot.sqlite3`.
+
+- [lazy_news/](lazy_news/) contains the application and local operator CLIs.
+  Use `python3 -m lazy_news.app` or the compatible `python3 app.py` launcher.
+  Run other commands as modules, for example `python3 -m lazy_news.intake --help`.
+- [lazy_news/static/](lazy_news/static/) contains the two readers' HTML, CSS and scripts.
+- [tests/](tests/) contains the unit tests and [fictional inputs](tests/fixtures/).
+- [tools/](tools/) contains the disposable rehearsal and optional browser checks.
+- [docs/](docs/) contains the operator runbook and source registry.
+
+Keep the full checkout for rehearsals. Existing database paths stay unchanged.
+
 ## Reader appearance
 
 The demo and private reader follow system colors by default. Use the
 header menu for Light or Dark. Only this override is saved locally for
 the current origin (including port). System clears it. With storage
 blocked, the choice lasts for the current page. In the optional browser
-test environment run `python3 theme_smoke.py` to check both readers.
+test environment run `python3 -m tools.theme_smoke` to check both readers.
 
 ## Portable fictional reader
 
 Run `sh reader.sh setup` once, then `sh reader.sh`. Use `sh reader.sh test`
-for the Waitress-only suite. Try the [unsigned handoff](PILOT.md#try-the-handoff-without-writing-json) with a generated fixture. See [platform limits and review](PILOT.md).
+for the Waitress-only suite. Try the [unsigned handoff](docs/PILOT.md#try-the-handoff-without-writing-json) with a generated fixture. See [platform limits and review](docs/PILOT.md).
 For a free loopback port run `sh reader.sh rehearse --port 0` and open the
-printed URL. The default remains 8080. See the [Mac setup instructions](PILOT.md#portable-reader-on-macos-or-linux).
+printed URL. The default remains 8080. See the [Mac setup instructions](docs/PILOT.md#portable-reader-on-macos-or-linux).
 The full Linux ingest environment is separate.
 
 ## Run locally
@@ -38,7 +54,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install --only-binary=:all: --require-hashes -r requirements.txt
 python3 -m pip check
-python3 app.py
+python3 -m lazy_news.app
 ```
 
 Open http://127.0.0.1:8080/ on the
@@ -53,13 +69,13 @@ Keep this demo local and never expose it to the network.
   The reader itself needs only requirements.txt.
 - The optional browser smoke test requires Python Playwright and Chromium
   in a separate browser test environment.
-  With the server running, run `python3 mobile.py` in a second terminal.
+  With the server running, run `python3 -m tools.mobile` in a second terminal.
   Set `CHROME` to an absolute browser executable path if needed. The screenshot
   stays local in `mobile.png`.
 
 ## Architecture and trust boundaries
 
-At startup, `app.py` validates built-in records and builds a fixed table of
+At startup, `lazy_news/app.py` validates built-in records and builds a fixed table of
 GET routes. `/api/day?lang=ru` and `/api/day?lang=en` return JSON with
 `demo`, `date`, `language` and `events[]`. Each event has `id`, `published`,
 `summary` and `source`. Both languages share the ID, quantity and time.
@@ -98,17 +114,17 @@ The directory persists until you remove it.
 ```sh
 umask 077
 db="$(mktemp -d)/pilot.sqlite3"
-python3 editorial.py "$db" init
-python3 editorial.py "$db" stage < sample.json
-python3 editorial.py "$db" grant
-python3 editorial.py "$db" approve liro 1
-python3 editorial.py "$db" preview
-selection=$(python3 editorial.py "$db" select 0 1)
-python3 editorial.py "$db" correct liro 1
-python3 editorial.py "$db" approve liro 2
-python3 editorial.py "$db" select "$selection" 2
-python3 editorial.py "$db" withdraw liro 2
-python3 editorial.py "$db" preview
+python3 -m lazy_news.editorial "$db" init
+python3 -m lazy_news.editorial "$db" stage < tests/fixtures/sample.json
+python3 -m lazy_news.editorial "$db" grant
+python3 -m lazy_news.editorial "$db" approve liro 1
+python3 -m lazy_news.editorial "$db" preview
+selection=$(python3 -m lazy_news.editorial "$db" select 0 1)
+python3 -m lazy_news.editorial "$db" correct liro 1
+python3 -m lazy_news.editorial "$db" approve liro 2
+python3 -m lazy_news.editorial "$db" select "$selection" 2
+python3 -m lazy_news.editorial "$db" withdraw liro 2
+python3 -m lazy_news.editorial "$db" preview
 ```
 
 The first preview contains one synthetic pair. The last is empty. Use the
@@ -139,14 +155,14 @@ After upgrade, rights and selection start empty. Existing approvals still
 require an explicit grant, selection and full evidence revalidation.
 
 Only the fixture source can receive a synthetic grant. Run
-`python3 editorial.py "$db" reject liro 1` on a pending draft to reject it
-instead of approving it. Run `python3 editorial.py "$db" revoke` after a
+`python3 -m lazy_news.editorial "$db" reject liro 1` on a pending draft to reject it
+instead of approving it. Run `python3 -m lazy_news.editorial "$db" revoke` after a
 grant to disable that database permanently for selection and approval.
 The review process checks exact allowlisted text, translation, timestamps,
 credit, license and record digest. It cannot establish legal rights.
 
 After the first select in the walkthrough, before correcting the item, run
-`python3 app.py --synthetic-db "$db"` with the default server stopped.
+`python3 -m lazy_news.app --synthetic-db "$db"` with the default server stopped.
 In another terminal use `curl http://127.0.0.1:8080/api/selected`.
 This opt-in route opens SQLite in read-only mode. It returns both languages
 in one snapshot, marked demo and non-publishable. The server account still
@@ -159,7 +175,7 @@ A stale selection attempt fails. A correction, rejection, newer capture,
 withdrawal, invalid evidence or revoked rights invalidates the affected
 selection as a whole. It never falls back to an older edition.
 
-For offline recovery, run `python3 editorial.py "$db" archive "$db.backup"`.
+For offline recovery, run `python3 -m lazy_news.editorial "$db" archive "$db.backup"`.
 Use a new destination in a private directory. SQLite copies a consistent
 snapshot, checks integrity and records a terminal revocation before exposing
 the file. Open the copy directly for offline inspection of evidence and
@@ -202,7 +218,7 @@ models and external exposure disabled pending separate approval.
 
 Three unit tests passed covering language pairs and quantities, invalid
 records and duplicates, HTTP routes, Host and CSP. Playwright ran
-`mobile.py` with Chromium from `@sparticuz/chromium` 149 at 375×812 with
+`tools/mobile.py` with Chromium from `@sparticuz/chromium` 149 at 375×812 with
 touch emulation. The Russian screen was visually inspected. Automated checks
 covered switching to EN, three cards, no horizontal overflow in EN, opening
 a source, returning to RU and rendering injected HTML as text. Physical
@@ -210,8 +226,8 @@ devices, Safari, a real editorial pipeline and load resistance remain untested.
 
 ## M1 · Private offline import
 
-See the [source registry and rights assessment](SOURCES.md). From the
-repository root, run `python3 importer.py < sample.json`. Success writes
+See the [source registry and rights assessment](docs/SOURCES.md). From the
+repository root, run `python3 -m lazy_news.importer < tests/fixtures/sample.json`. Success writes
 one JSON object to stdout with `status=synthetic-draft`, `publishable=false`,
 `records`, `imported` and `input_sha256`. Rejection exits with code 1 and a
 message on stderr, producing no drafts. The CLI persists nothing. The M0
@@ -243,12 +259,12 @@ checks. Changing `ACCESS` alone cannot enable real imports.
 
 M1 verification covered eight unit tests, including CLI behavior, malformed
 batches, collisions, rights tampering and web feed isolation. The M0
-regression check used `mobile.py`.
+regression check used `tools/mobile.py`.
 
 ## M3b private mobile reader
 
 Keep the default server stopped. Follow the rehearsal below through
-`select`, **before withdrawal**, then run `python3 app.py --rehearsal-db "$db"`
+`select`, **before withdrawal**, then run `python3 -m lazy_news.app --rehearsal-db "$db"`
 and open http://127.0.0.1:8080/ on the same machine. Stop with Ctrl+C.
 Use a trusted single-user machine. Loopback restricts network reach but
 does not authenticate local users. Do not forward ports or expose this server.
@@ -273,7 +289,7 @@ per response and ends earlier at review expiry or UTC midnight. Revocation
 is observed on the next check. Browser suspension and timer throttling can
 delay updates. Already delivered data cannot be recalled.
 
-Run `python3 mobile_pilot.py` for PNG or set `TEST_JPEG=1` for native JPEG
+Run `python3 -m tools.mobile_pilot` for PNG or set `TEST_JPEG=1` for native JPEG
 in an environment with the pinned server
 dependency, Python Playwright and Chromium. It starts an ephemeral loopback
 server with a temporary fixture database and writes a local screenshot.
@@ -298,7 +314,7 @@ metadata removal. Reject any exception, identifiable person, logo,
 endorsement, AI modification, required extra credit link or uncertainty.
 Never strip required rights information. Keep the fallback if unsure.
 
-Use the one-line JSON fields in `test_assets.metadata`. Supply the original
+Use the one-line JSON fields in `tests.test_assets.metadata`. Supply the original
 file's lowercase SHA-256, exact article URL and matching provider policy and
 license URLs. For ESO use canonical image pages matching
 `https://www.eso.org/public/images/esoNNNNa/` (four digits and one lowercase
@@ -318,12 +334,12 @@ withdrawal, run this local exercise in the activated environment.
 ```sh
 python3 - "$dir/record.json" <<'PY' > "$dir/asset.bin"
 import json, sys
-from test_assets import metadata, png
+from tests.test_assets import metadata, png
 with open(sys.argv[1]) as record:
     sys.stdout.buffer.write(metadata(json.load(record)) + b"\n" + png())
 PY
-digest=$(python3 assets.py "$db" approve 1 < "$dir/asset.bin")
-python3 assets.py "$db" revoke "$digest"
+digest=$(python3 -m lazy_news.assets "$db" approve 1 < "$dir/asset.bin")
+python3 -m lazy_news.assets "$db" revoke "$digest"
 ```
 
 Pause before revoking to inspect the reader. The test approval expires five
@@ -387,7 +403,7 @@ hashes. This is a private, trusted-operator workflow.
 
 ## M3a manual intake • private only
 
-The separate `intake.py` CLI accepts short bilingual factual notes. It has
+The separate `lazy_news/intake.py` CLI accepts short bilingual factual notes. It has
 no network client, HTTP write route or publication operation. The M1 importer,
 M2 database and both web feeds remain unchanged. Use an empty, dedicated
 database in an owner-only Linux directory. Init atomically installs a
@@ -402,25 +418,25 @@ From the repository root in the activated environment, run
 umask 077
 dir=$(mktemp -d)
 db="$dir/manual.sqlite3"
-python3 intake.py "$db" init
+python3 -m lazy_news.intake "$db" init
 python3 - <<'PY' > "$dir/record.json"
 import json
 from datetime import datetime, timezone
-from test_intake import SAMPLE
+from tests.test_intake import SAMPLE
 stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 print(json.dumps(dict(SAMPLE, published=stamp[:10], captured=stamp, reviewed=stamp)))
 PY
-python3 intake.py "$db" stage < "$dir/record.json"
-python3 intake.py "$db" approve 1
-python3 intake.py "$db" select 0 1
-python3 intake.py "$db" preview
-python3 intake.py "$db" withdraw 1
+python3 -m lazy_news.intake "$db" stage < "$dir/record.json"
+python3 -m lazy_news.intake "$db" approve 1
+python3 -m lazy_news.intake "$db" select 0 1
+python3 -m lazy_news.intake "$db" preview
+python3 -m lazy_news.intake "$db" withdraw 1
 ```
 
 Use the returned revision IDs. Select takes the expected previous edition ID
 (0 initially) and one to eight distinct revision IDs. It returns the new ID.
 After withdrawal preview exits with an error. Revoke with
-`python3 intake.py "$db" revoke 1` to permanently block that article URL in
+`python3 -m lazy_news.intake "$db" revoke 1` to permanently block that article URL in
 this database. Withdraw or revoke the latest revision immediately if a
 source disappears, changes or loses clearance. A rejected input alone
 does not change a previous decision. There is no automatic monitoring.
@@ -428,7 +444,7 @@ does not change a previous decision. There is no automatic monitoring.
 ### Daily editorial stories
 
 A selection can combine daily stories and statistical candidates. Use
-[test_stories.example](test_stories.py) for the fictional record shape.
+[test_stories.example](tests/test_stories.py) for the fictional record shape.
 Keep the daily UTC window and operator commands below. Supply `story`
 instead of `fact`, status `reported` or `preliminary`, and changes
 `original-bilingual-summary`. Select a stable lowercase hyphenated
@@ -470,13 +486,13 @@ dates, rights, uncertainty and translation. The format cannot prove them.
 #### Institutional documents
 
 For low-risk procedural trade news use the `trade` profile in
-[stories.py](stories.py). Read the dated Commission news page, match its
+[lazy_news/stories.py](lazy_news/stories.py). Read the dated Commission news page, match its
 slug and original day exactly and follow the [Commission legal notice](https://commission.europa.eu/legal-notice_en).
 Use only eligible first-party material, credit the European Commission,
 link CC BY 4.0 and identify the bilingual summary as an adaptation.
 Exclude third-party material and media. Terms reviewed 2026-12-18.
 
-See [synthetic examples](test_documents.py). Every trade claim requires
+See [synthetic examples](tests/test_documents.py). Every trade claim requires
 `evidence` set to `institutional-document` and one `document` containing
 kind, issuer, url, date, locator, terms and decision. Enter ISO dates.
 Check the exact item and applicable rights manually before recording
@@ -510,7 +526,7 @@ cover anchors, digit sequences, limited negation, sentence boundaries,
 event binding and exact duplicate copy. They cannot identify equivalent
 paraphrases or prove accuracy. Compare the edition manually before selection.
 
-Use [stories.SOURCES](stories.py) for exact provider, slug, issuer and
+Use [stories.SOURCES](lazy_news/stories.py) for exact provider, slug, issuer and
 terms. ESO uses the existing release policy. For `earth`, review the
 [NASA Earth FAQ](https://science.nasa.gov/earth/faq/) and
 [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)
@@ -536,7 +552,7 @@ as labeled context. Daily, legacy and synthetic records cannot be mixed
 in one selection. The server rechecks freshness on reads.
 
 Use the operator fields below plus the structured `fact` in
-[test_facts.candidate](test_facts.py). For a private real record set
+[test_facts.candidate](tests/test_facts.py). For a private real record set
 provider to the metric, status to `estimate`, and item to the ISO publication
 day for the UK or the lowercase Daily release letter for Canada. Use
 `facts.origin(metric, date.fromisoformat(published), period, item)` for the
@@ -551,7 +567,7 @@ Use `facts.render(metric, period, value)` to populate both sentences.
 Only low-risk, attributable estimates qualify. Enter an exact primary
 locator and review both translations against the original before approval.
 
-Run `python3 intake.py "$db" check < "$record"` before stage. This reads
+Run `python3 -m lazy_news.intake "$db" check < "$record"` before stage. This reads
 one bounded JSON object and checks history in the initialized database read-only.
 The first staged publication date for each real URL is immutable, including
 quarter-based housing URLs. A fresh review cannot reset the original date.
@@ -563,7 +579,7 @@ nor verifies truth. Stage, inspect, approve and select as below. Approval
 is the operator's human evidence, rights and bilingual review decision.
 Check population, rounding, exclusions, period, revisions and any material
 caveat. Defer if a template cannot convey it. Mark AI assistance accurately.
-The labeled cases in test_facts.py show the limits of exact comparison.
+The labeled cases in tests/test_facts.py show the limits of exact comparison.
 A wrong value entered consistently can pass. Locators are inert private data.
 
 Use an empty support list or one additional same-issuer release as shown
@@ -585,7 +601,7 @@ providers. This narrow statistical briefing cannot represent world news.
 
 ### Legacy and shared operator contract
 
-Use [the fixture fields](test_intake.py) as the exact JSON schema. One UTF-8
+Use [the fixture fields](tests/test_intake.py) as the exact JSON schema. One UTF-8
 object up to 4096 bytes, printable strings up to 280 characters each. The
 optional `status` field defaults to `reported` for legacy ESO or fixture
 records. Use `preliminary` for tentative findings and `estimate` for estimates.
