@@ -172,6 +172,9 @@ def run(port, database=None, *, pilot=None, rehearsal=False, yesterday=None):
     except OSError as exc:
         if rehearsal and exc.errno == errno.EADDRINUSE:
             raise SystemExit(f"Port {port} is busy. Try sh reader.sh rehearse --port 0")
+        if pilot is not None and exc.errno == errno.EADDRINUSE:
+            raise SystemExit(f"Port {port} is busy. Retry the same pilot command with --port 0 "
+                             "instead of a fixed port. Open only the printed address.")
         raise SystemExit("Loopback unavailable")
 
 

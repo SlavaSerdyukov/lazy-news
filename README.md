@@ -17,7 +17,8 @@ independent corroboration. CSS supplies the illustrations.
 
 Run commands from the checkout root. Start with `sh reader.sh setup`,
 then `sh reader.sh test` and `sh reader.sh rehearse --port 0`.
-For a signed release keep using `sh reader.sh pilot /absolute/path/to/pilot.sqlite3`.
+For a signed release use `sh reader.sh pilot /absolute/path/to/pilot.sqlite3 --port 0`
+and open only the printed address. Omit `--port 0` to use port 8080.
 
 - [lazy_news/](lazy_news/) contains the application and local operator CLIs.
   Use `python3 -m lazy_news.app` or the compatible `python3 app.py` launcher.
