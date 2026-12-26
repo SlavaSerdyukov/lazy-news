@@ -3,12 +3,22 @@
 set -eu
 umask 077
 CDPATH= cd "$(dirname "$0")"
+pilot_usage() {
+    echo 'Usage: sh reader.sh pilot /absolute/path/to/pilot.sqlite3 [--port PORT]' >&2
+    echo 'Use a decimal port from 0 to 65535. Zero selects a free port.' >&2
+    exit 2
+}
+
 case "${1:-rehearse}" in
     setup|test|rehearse) ;;
-    pilot) test "$#" = 2 && test "${2#/}" != "$2" || {
-        echo 'Usage: sh reader.sh pilot /absolute/path/to/pilot.sqlite3' >&2
-        exit 2
-    } ;;
+    pilot)
+        case "${2:-}" in /*) ;; *) pilot_usage ;; esac
+        if [ "$#" -eq 4 ] && [ "$3" = --port ]; then
+            case "$4" in ''|*[!0123456789]*|??????*) pilot_usage ;; esac
+            [ "$4" -le 65535 ] || pilot_usage
+        elif [ "$#" -ne 2 ]; then
+            pilot_usage
+        fi ;;
     *) echo 'Use setup, test, rehearse or pilot.' >&2; exit 2 ;;
 esac
 py=.reader/bin/python
@@ -42,7 +52,11 @@ test -x "$py" || { echo 'Run sh reader.sh setup first.' >&2; exit 1; }
 case "${1:-rehearse}" in
     setup) exit 0 ;;
     test) exec "$py" -m unittest -v tests.test_app tests.test_reader tests.test_operations tests.test_packet tests.test_facts tests.test_handoff tests.test_launcher ;;
-    pilot) exec "$py" -m lazy_news.app --pilot-db "$2" ;;
+    pilot)
+        if [ "$#" -eq 4 ]; then
+            exec "$py" -m lazy_news.app --pilot-db "$2" --port "$4"
+        fi
+        exec "$py" -m lazy_news.app --pilot-db "$2" ;;
     rehearse)
         if [ "$#" -gt 0 ]; then shift; fi
         exec "$py" -m tools.rehearse "$@" ;;

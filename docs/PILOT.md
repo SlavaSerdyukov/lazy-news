@@ -37,6 +37,11 @@ after setup. No signed pilot or production archive participates.
 
 For an already signed local release use
 `sh reader.sh pilot "$HOME/.local/share/lazy-news/pilot.sqlite3"`.
+The default port is 8080. To let the OS choose a free loopback port, run
+`sh reader.sh pilot "$HOME/.local/share/lazy-news/pilot.sqlite3" --port 0`.
+A specific decimal port from 1 to 65535 also works. If busy, leave other
+services running and retry with `--port 0`. Open only the exact address
+printed after successful startup.
 Startup rechecks permissions, sign-off UID, freshness and integrity.
 Use the authoritative local database only. Never change a UID, move an
 old snapshot into service or copy the Linux database to bypass sign-off.
