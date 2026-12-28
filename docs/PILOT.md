@@ -1,4 +1,7 @@
-# Closed pilot runbook
+# Local pilot runbook
+
+This documents the portfolio snapshot. The signed path describes operator
+controls. No approved edition or hosted pilot is provided.
 
 Use a trusted single-user machine. Keep the browser and
 Waitress on that machine. No keys, accounts or network hosting are required.
@@ -184,7 +187,7 @@ Record the returned revision number. Repeat per event.
 Only after a separate editorial decision use these commands with the actual
 revision and current edition numbers. This example assumes revision 1 and
 no prior selection. For a real PNG, an editor must separately review and
-approve the matching local asset using the [image protocol](../README.md#optional-local-images)
+approve the matching local asset using the [image protocol](ENGINEERING.md#optional-local-images)
 before selection. Otherwise leave the fallback. Never import a signed
 database. Native JPEG approval still requires the Linux editor.
 
@@ -256,14 +259,14 @@ Check both languages against originals, all material qualifiers, chronology,
 distinct evidence, rights and actual visual credit. If corrections are needed,
 regenerate under a new filename and repeat review. A supporting statistical
 release must exist by capture day. Review the actual time within that day.
-Only after genuine human checks prepare separate [intake records](../README.md#daily-editorial-stories)
+Only after genuine human checks prepare separate [intake records](ENGINEERING.md#daily-editorial-stories)
 on the editor host. Never pass the packet hash to sign-off. Compare the
 selected preview and approved visual with the reviewed packet before signing.
 
 ## Real edition
 
 Keep the owner-only directory (0700) and database (0600) outside Git.
-Use [manual intake](../README.md#daily-editorial-stories) to check, stage,
+Use [manual intake](ENGINEERING.md#daily-editorial-stories) to check, stage,
 approve, attach licensed media if applicable and select a current edition.
 Use the existing database. Never create a replacement to bypass history.
 
@@ -336,7 +339,7 @@ live data or substitute a demo. If compromise is suspected isolate the
 machine and require independent security review before restart.
 
 Before each session review [Waitress advisories](https://github.com/Pylons/waitress/security/advisories),
-[decoder dependencies](../README.md#offline-jpeg-approval), runtime and OS
+[decoder dependencies](ENGINEERING.md#offline-jpeg-approval), runtime and OS
 patches, staged files and secrets. Hash checks and pip check do not audit
 vulnerabilities. Further hosting requires separate approval, host and
 jurisdiction decisions, authentication, TLS, secret storage, retention,
@@ -355,7 +358,7 @@ monitoring and incident ownership. No public or remote runtime was tested.
   about a daily habit. A fictional walkthrough cannot test that habit.
 
 
-## Future invitation-only service (design only)
+## Invitation-only service (unimplemented design)
 
 After separate approval, put a TLS gateway on a dedicated private host.
 Use an invite allowlist with an OIDC provider, MFA, short revocable sessions
